@@ -13,6 +13,7 @@ O=b'[Core.System]\r\nPaths=../a\r\nPaths=../b\r\n\r\n[SystemSettings]\r\nr.RayTr
 def norm(b):return [l for l in b.decode('utf-8').replace('\r','').split('\n') if l.strip()]
 ver('desinstalar sem instalacao recusa',run('/desinstalar').returncode==1)
 r=run('/instalar');ver('instala sem Engine.ini',r.returncode==0 and D.read_bytes()==(R/'build/version.dll').read_bytes() and b'r.RenderTargetPoolMin=2048' in ini.read_bytes())
+ver('manual igual ao instalador',(B/'sh2patch/sh2patch.ini').read_bytes()==(R/'manual/sh2patch/sh2patch.ini').read_bytes().replace(b'\r\n',b'\n').replace(b'\n',b'\r\n'))
 ver('registro desligado por padrao',b'Registro=0' in (B/'sh2patch/sh2patch.ini').read_bytes())
 (B/'sh2patch/menu.ini').write_text('[Ajustes]')
 ver('desinstala e limpa',run('/desinstalar').returncode==0 and not D.exists() and not (B/'sh2patch').exists() and norm(ini.read_bytes())==[])

@@ -1,5 +1,7 @@
 # Notas técnicas e histórico
 
+Os números 0.1 a 0.14.1 abaixo são versões internas, anteriores à primeira publicação. A 0.1.0-alpha corresponde à 0.14.1 interna.
+
 Medições feitas em um único computador (Ryzen 7 9800X3D, RX 9070 XT, 1440p), quase sempre no mesmo trajeto. As capturas citadas não estão no repositório.
 
 Perfis (`instalar.ps1 -Perfil ...`, com o jogo fechado):
@@ -50,9 +52,14 @@ Instalador unico: `-Perfil completo -Leve` deixa o ray tracing liberado e a opca
 
 0.14: instalador único em `instalador/`. Chave `Registro=0` no `sh2patch.ini`: grava só o `sh2patch.log`, sem os CSV por quadro (padrão do instalador; `instalar.ps1` continua gravando).
 
-## Mapa de shaders (branch mapa-shaders)
+0.14.1: informações de versão na DLL; F9 e F10 só são lidos com `Registro=1`. Publicada como 0.1.0-alpha.
+
+## Mapa de shaders
 
 - Lista do jogo: `SHProto/Content/PipelineCaches/Windows/SHProto_PCD3D_SM6.recorded.upipelinecache`, versao 25, 13.174 entradas (1.827 compute, 10.022 graficos, 1.325 ray tracing). O arquivo do usuario, em `Saved`, tem o mesmo formato e so e gravado ao fechar o jogo.
 - Toda pipeline desenhada que nao esta na lista passa por CacheGraphicsPSO (0x3FA06E0), CacheComputePSO (0x3FA0320) ou CacheRayTracingPSO (0x3FA0AD0). As ~900 criadas ao carregar uma partida sao, pelo codigo, pre-compilacoes por componente (r.PSOPrecaching=1), que so entram no arquivo se forem usadas.
 - Precompile (0x406B290) trata os tipos 1 e 0 e ignora o 2 (ray tracing). `src/mapa.inl` desvia a chamada em 0x40701FD e pede uma pipeline parcial por shader a GetAndOrCreateRayTracingPipelineState (0x3FAD100).
 - Cerca de 30 pipelines por partida sao criadas na thread de renderizacao e nunca entram no arquivo; na primeira vez somaram 1,35 s. Origem nao confirmada (suspeita: FSR).
+- Medido no jogo em 28/12/2026 (RX 9070 XT, ray tracing ligado). Abertura: 1.324 shaders pedidos, nenhum erro. Com o cache do driver frio, 137 s somados em cerca de 9 s de relogio, com quadros de 0,2 a 0,3 s no carregamento e cerca de 1 GB a mais de RAM; na abertura seguinte, 0,4 s somados e 0,2 GB.
+- Partida de 12 min (012259): nos 40 s apos carregar, 6 pipelines de ray tracing criadas (0,3 s), contra 382 (57 s) na primeira vez de 194326 e 374 (14 s) em 195225, com o driver ja aquecido. Nao se sabe se o jogo salvo era o mesmo.
+- Na partida toda, 176 pipelines de ray tracing (33 s somados, em segundo plano) ainda foram criadas jogando. Nao vieram do aquecimento, e o jogo nao gravou nenhuma no arquivo do usuario; o mapa ainda nao as guarda.

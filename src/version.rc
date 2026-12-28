@@ -1,7 +1,7 @@
 #include <winver.h>
 1 VERSIONINFO
-FILEVERSION 0,15,0,0
-PRODUCTVERSION 0,15,0,0
+FILEVERSION 0,2,0,0
+PRODUCTVERSION 0,2,0,0
 FILEOS 0x40004
 FILETYPE 2
 BEGIN
@@ -14,8 +14,8 @@ BEGIN
       VALUE "InternalName", "SH2Patch"
       VALUE "OriginalFilename", "version.dll"
       VALUE "Comments", "Projeto de fã. Carregado pelo jogo no lugar da version.dll do Windows, que continua atendendo as chamadas originais."
-      VALUE "ProductVersion", "0.15"
-      VALUE "FileVersion", "0.15"
+      VALUE "ProductVersion", "0.2.0-alpha"
+      VALUE "FileVersion", "0.2.0-alpha"
     END
   END
   BLOCK "VarFileInfo"

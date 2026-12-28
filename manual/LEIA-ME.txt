@@ -1,0 +1,20 @@
+﻿SH2Patch 0.2.0-alpha: instalação manual
+
+Só para a versão da Steam, build 17080069. Diferente do instalador, aqui ninguém confere a versão do jogo por você.
+
+INSTALAR
+1. Feche o jogo.
+2. Abra a pasta do jogo e entre em SHProto\Binaries\Win64. Se já houver um arquivo version.dll nela, pare: ele é de outro mod.
+3. Copie para lá o arquivo version.dll e a pasta sh2patch.
+4. Abra %LOCALAPPDATA%\SilentHill2\Saved\Config\Windows\Engine.ini no Bloco de Notas, guarde uma cópia do arquivo
+   e cole no final o conteúdo de adicionar-ao-Engine.ini.txt.
+5. No jogo, desligue o VSync. Se o monitor tiver FreeSync ou G-Sync, deixe-o ligado.
+
+O mapa de shaders extra só vem pelo instalador. O preparo dos shaders de ray tracing funciona sem ele.
+
+REMOVER
+Apague version.dll e a pasta sh2patch, e tire do Engine.ini as linhas que você colou.
+
+CONFERIR
+Compare o SHA-256 dos arquivos com o SHA256SUMS.txt da página da versão:
+  Get-FileHash version.dll
