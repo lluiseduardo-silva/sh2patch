@@ -16,6 +16,10 @@ Patch de fã para reduzir as travadas do remake de SILENT HILL 2 (2024) no PC. S
 O instalador não tem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen.
 Para remover, abra o instalador de novo e clique em **Desinstalar**.
 
+## FSR 4
+
+O patch não muda o FSR. Em placas compatíveis, o driver da AMD troca o FSR 3.1 do jogo pelo FSR 4: escolha FSR nas opções do jogo e ligue "Upscaling do AMD FSR" no AMD Software. Confirmado com uma RX 9070 XT e o driver 26.12.1; outras placas e drivers não foram testados.
+
 ## O que ele faz
 
 - Reaproveita blocos de memória de vídeo que o jogo cria e destrói durante a travessia.
