@@ -2,6 +2,10 @@
 
 Patch de fã para reduzir as travadas do remake de SILENT HILL 2 (2024) no PC. Sem vínculo com a Konami ou a Bloober Team. Não inclui nenhum arquivo do jogo.
 
+> **Downloads suspensos em 28/12/2026: o patch pode derrubar o jogo.** Com a 0.2.0-alpha e o ray tracing ligado, o jogo caiu nas 4 vezes em que carregamos um save do hospital depois de jogar na rua, com o erro de placa de vídeo `887A0006`. O jogo original passou 16 vezes pelo mesmo teste sem cair. A 0.1.0-alpha tem quase os mesmos ajustes e provavelmente cai também, mas não foi testada. Ainda não sabemos qual ajuste causa a queda, nem se ela acontece com o ray tracing desligado.
+>
+> Se você já instalou, recomendamos [desinstalar](#instalar) até sair a correção. Se continuar usando, salve antes de carregar outra partida ou voltar ao menu.
+
 > **Versão de testes (0.2.0-alpha).** Só foi testada em um computador: Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória, Windows 11, 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
 
 ## O que muda
@@ -46,6 +50,8 @@ Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos
 
 ## Instalar
 
+Os downloads estão suspensos por causa da queda descrita no início desta página. Estas instruções valem para quando houver uma versão corrigida.
+
 1. Baixe `SH2Patch-Instalador.exe` na página de releases, feche o jogo e abra o instalador. Ele encontra o jogo pela Steam ou pede a pasta.
 2. Clique em **Instalar**.
 3. Nas opções do jogo, desligue o VSync. Se o monitor tiver FreeSync ou G-Sync, deixe-o ligado.
@@ -73,7 +79,7 @@ O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e
 
 ## Problemas conhecidos
 
-- Houve um travamento do driver de vídeo ao voltar ao menu com o ray tracing ligado. A causa não foi descoberta, e o patch não está descartado. Salve antes de voltar ao menu.
+- **O patch derruba o jogo ao carregar outra área com o ray tracing ligado** (erro `887A0006`): 4 quedas em 4 ao carregar o hospital, contra nenhuma em 16 no jogo original, em um computador. Houve também uma queda com o mesmo erro ao voltar ao menu, com uma versão interna anterior. Qual ajuste causa isso ainda está em investigação.
 - A primeira visita a cada área ainda pode travar enquanto o jogo compila shaders. Com ray tracing, houve ainda 176 compilações ao longo de uma partida de 12 minutos, em segundo plano. Tudo indica que são o jogo remontando o conjunto de shaders da cena, e não shaders que faltaram na lista.
 - Restam travadas pequenas, de 15 a 23 ms, em pontos fixos.
 - Se outro mod já usa `version.dll`, o instalador não continua.
