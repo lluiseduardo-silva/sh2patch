@@ -88,7 +88,7 @@ O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e
 
 - **Quedas do driver de vídeo:** a queda ao carregar uma partida veio do limite de geometria de ray tracing, que agora se desliga nos carregamentos. Não sabemos o motivo exato dentro do jogo, então salve antes de trocar de área e avise se cair. A 0.2.0-alpha também travou na tela inicial (`887A0007`) em 1 de 18 aberturas com ray tracing, sem causa conhecida. A 0.2.1-alpha não repetiu isso em 9.
 - A primeira visita a cada área ainda pode travar enquanto o jogo compila shaders. Com ray tracing, houve ainda 176 compilações ao longo de uma partida de 12 minutos, em segundo plano. Tudo indica que são o jogo remontando o conjunto de shaders da cena, e não shaders que faltaram na lista.
-- Restam travadas pequenas, de 15 a 23 ms, em pontos fixos.
+- Restam travadas pequenas, de 15 a 23 ms, em pontos fixos. Na 0.2.1-alpha, apareceu uma travada nova em um ponto fixo da rua, depois da primeira cena, que ainda vamos investigar.
 - Se outro mod já usa `version.dll`, o instalador não continua.
 
 ## Menu avançado
