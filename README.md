@@ -40,8 +40,11 @@ Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos
 2. Clique em **Instalar**.
 3. Nas opções do jogo, desligue o VSync. Se o monitor tiver FreeSync ou G-Sync, deixe-o ligado.
 
-O instalador não tem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen.
+O instalador não tem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen. Leia também a seção [Antivírus](#antivírus).
+
 Para remover, abra o instalador de novo e clique em **Desinstalar**.
+
+Se preferir não usar o instalador, a página da versão tem um `.zip` com os arquivos separados e as instruções para instalar à mão.
 
 ## FSR 4
 
@@ -79,4 +82,20 @@ As medições e o histórico estão em [docs/NOTAS.md](docs/NOTAS.md).
 
 ## Antivírus
 
-O Windows Defender já acusou compilações de teste do patch como `Trojan:Win32/Wacatac.C!ml`, um nome dado por aprendizado de máquina. O patch carrega uma DLL sem assinatura dentro do jogo e altera código na memória, o que se parece com o comportamento de alguns vírus. Se isso acontecer com um arquivo baixado, não o libere sem antes comparar o SHA-256 com o publicado na página da versão.
+**Alguns antivírus acusam o patch, inclusive o Windows Defender.** No VirusTotal, [5 de 70](https://www.virustotal.com/gui/file/490446f24602b125fcef76a1dc5c739844c5ed3d86e27e1fd7ac0222ab6a2e3a) acusaram o instalador de uma versão interna quase igual a esta (0.14):
+
+| Antivírus | Detecção |
+|---|---|
+| Microsoft | `Trojan:Win32/Wacatac.B!ml` |
+| ClamAV | `Win.Backdoor.Sagerunex-10041857-1` |
+| Bkav Pro | `W32.Malware.4BD1598C` |
+| SecureAge | `Malicious` |
+| Trapmine | `Suspicious.low.ml.score` |
+
+Acreditamos que sejam falsos positivos, mas isso ainda não foi confirmado pelos fabricantes. O patch carrega uma DLL sem assinatura dentro do jogo e altera código na memória, o que se parece com o comportamento de alguns vírus. Ele não acessa a internet.
+
+Não desligue o antivírus por causa do patch. Se ele for bloqueado e você não quiser confiar no arquivo pronto, leia o código e compile o seu. Para conferir um arquivo baixado, compare o SHA-256 com o `SHA256SUMS.txt` da página da versão.
+
+## Licença
+
+[MIT](LICENSE). Vale só para o código deste repositório, não para o jogo.

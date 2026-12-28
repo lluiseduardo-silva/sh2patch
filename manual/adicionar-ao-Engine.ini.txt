@@ -1,0 +1,9 @@
+[SystemSettings]
+r.RenderTargetPoolMin=2048
+r.ShaderPipelineCache.Enabled=1
+r.ShaderPipelineCache.StartupMode=1
+r.ShaderPipelineCache.BatchSize=500
+r.ShaderPipelineCache.PrecompileBatchSize=500
+r.ShaderPipelineCache.LogPSO=1
+r.ShaderPipelineCache.SaveUserCache=1
+r.pso.PrecompileThreadPoolPercentOfHardwareThreads=75
