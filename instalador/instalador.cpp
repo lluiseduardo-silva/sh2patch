@@ -85,7 +85,8 @@ static string iniPatch(bool registro){ return string("[SH2Patch]\r\n")
     +"; Oclusao: 0 = consultas de hardware. O modo 2 (HZB), usado pelo jogo, para a thread de renderizacao\r\nOclusaoHZB=0\r\n"
     +"; Quadros de folga das consultas de oclusao (1 = jogo original, espera a placa a cada quadro)\r\nOclusaoQuadros=2\r\n"
     +"; Triangulos de geometria de ray tracing montados por quadro (0 = sem limite, como no jogo)\r\nLimiteBLAS=100000\r\n"
-    +"; Registro detalhado de cada quadro (cerca de 150 MB por hora de jogo) e diagnostico de travamento da placa de video\r\nRegistro="+(registro?"1":"0")+"\r\nDRED="+(registro?"1":"0")+"\r\nAmostragemUs=0\r\nAlternarSeg=0\r\n"; }
+    +"; Registro detalhado de cada quadro (cerca de 150 MB por hora de jogo) e diagnostico de travamento da placa de video\r\nRegistro="+(registro?"1":"0")+"\r\nDRED="+(registro?"1":"0")+"\r\nAmostragemUs=0\r\nAlternarSeg=0\r\n"
+    +"; Tecla do menu avancado, em codigo do Windows (119 = F8, 45 = Insert, 0 = sem menu)\r\nTeclaMenu=119\r\n"; }
 static void conferirFechado(){ if(jogoAberto()) falha(L"O jogo está aberto. Feche o SILENT HILL 2 e tente de novo."); }
 static void instalar(const fs::path& jogo,const fs::path& conf,bool registro){
     conferirFechado(); fs::path b=bin(jogo),dll=b/L"version.dll",pasta=b/L"sh2patch",marca=pasta/L"instalado.txt"; std::error_code e;
@@ -102,7 +103,7 @@ static void desinstalar(const fs::path& jogo,const fs::path& conf){
     if(!fs::exists(marca,e)) falha(L"O SH2Patch não está instalado nesta pasta. Nada foi alterado.");
     ajustarEngine(conf,false);
     if(fs::exists(b/L"version.dll",e)&&!DeleteFileW((b/L"version.dll").c_str())) falha(L"Não consegui remover a version.dll da pasta do jogo.");
-    DeleteFileW((pasta/L"sh2patch.ini").c_str()); DeleteFileW(marca.c_str()); RemoveDirectoryW(pasta.c_str()); } // so apaga a pasta se nao houver registros
+    DeleteFileW((pasta/L"sh2patch.ini").c_str()); DeleteFileW((pasta/L"menu.ini").c_str()); DeleteFileW(marca.c_str()); RemoveDirectoryW(pasta.c_str()); } // so apaga a pasta se nao houver registros
 
 // ---------- janela ----------
 static int dialogo(HWND w,const wchar_t* icone,const wstring& t,const wstring& c,const vector<TASKDIALOG_BUTTON>& b={},const wchar_t* caixa=nullptr,BOOL* marcada=nullptr,const wchar_t* rodape=nullptr){

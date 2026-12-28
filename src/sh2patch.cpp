@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstring>
 #include <cwchar>
+#include <cmath>
 #include <initializer_list>
 #include <intrin.h>
 extern "C" { extern const size_t vt_Index,vt_GfxPSO,vt_CsPSO,vt_Committed,vt_Heap,vt_Placed,vt_StreamPSO,vt_StateObj,vt_AddState,vt_BuildAS,vt_Exec,vt_MakeRes,vt_Evict,vt_EnqRes; }
@@ -126,7 +127,7 @@ static void noteAlloc(int kind,int64_t d,D3D12_HEAP_TYPE ht,UINT hf,const D3D12_
 // O jogo cria e destroi os mesmos blocos de memoria durante a travessia, e cada criacao custa 0,6 a 3 ms no quadro.
 // Guardamos uma referencia nossa; quando so ela resta, a engine ja descartou o bloco (depois do fence da GPU) e ele volta ao uso.
 // So entram buffers de UPLOAD (estado fixo, sem conteudo inicial esperado) e heaps criados com CREATE_NOT_ZEROED.
-static int g_recUpload=0, g_recHeap=0; static uint64_t g_capUpload, g_capHeap; // limites de memoria OCIOSA guardada
+static int g_recUpload=0, g_recHeap=0; static std::atomic<bool> g_recPausa{false}; static uint64_t g_capUpload, g_capHeap; // limites de memoria OCIOSA guardada
 struct Pool { SRWLOCK l=SRWLOCK_INIT; struct E{ IUnknown* o; uint64_t size,align; UINT flags,rflags; int type; bool ev; } e[512]; int n=0; uint64_t held=0; std::atomic<uint32_t> hit{0},miss{0}; };
 static Pool g_pu,g_ph;
 // A engine tira da placa (Evict) o que passa muito tempo sem uso. Um bloco nosso pode ser solto nesse estado; quem o recebe de volta
@@ -196,12 +197,12 @@ static HRESULT(STDMETHODCALLTYPE*o_As)(ID3D12Device7*,const D3D12_STATE_OBJECT_D
 static HRESULT STDMETHODCALLTYPE h_As(ID3D12Device7*d,const D3D12_STATE_OBJECT_DESC*p,ID3D12StateObject*g0,REFIID r,void**v){ TIMED(C_RTPSO,o_As(d,p,g0,r,v)) }
 static HRESULT(STDMETHODCALLTYPE*o_Cm)(ID3D12Device*,const D3D12_HEAP_PROPERTIES*,D3D12_HEAP_FLAGS,const D3D12_RESOURCE_DESC*,D3D12_RESOURCE_STATES,const D3D12_CLEAR_VALUE*,REFIID,void**);
 static HRESULT STDMETHODCALLTYPE h_Cm(ID3D12Device*d,const D3D12_HEAP_PROPERTIES*h,D3D12_HEAP_FLAGS f,const D3D12_RESOURCE_DESC*x,D3D12_RESOURCE_STATES s,const D3D12_CLEAR_VALUE*c,REFIID r,void**v){ In g; int64_t a=qpc();
-    bool rec=g_recUpload&&g.top&&v&&h->Type==D3D12_HEAP_TYPE_UPLOAD&&x->Dimension==D3D12_RESOURCE_DIMENSION_BUFFER&&x->Width>=(1u<<20)&&s==D3D12_RESOURCE_STATE_GENERIC_READ&&!c;
+    bool rec=g_recUpload&&!g_recPausa&&g.top&&v&&h->Type==D3D12_HEAP_TYPE_UPLOAD&&x->Dimension==D3D12_RESOURCE_DIMENSION_BUFFER&&x->Width>=(1u<<20)&&s==D3D12_RESOURCE_STATE_GENERIC_READ&&!c;
     if(rec&&SUCCEEDED(poolTake(g_pu,x->Width,x->Alignment,f,x->Flags,h->Type,r,v))){ g_reuse++; return S_OK; }
     HRESULT hr=o_Cm(d,h,f,x,s,c,r,v); if(rec&&SUCCEEDED(hr)&&*v) poolKeep(g_pu,*v,x->Width,x->Alignment,f,x->Flags,h->Type); a=qpc()-a; if(g.top){ add(C_ALLOC,a); noteAlloc(0,a,h->Type,f,x,0,s);} return hr; }
 static HRESULT(STDMETHODCALLTYPE*o_Hp)(ID3D12Device*,const D3D12_HEAP_DESC*,REFIID,void**);
 static HRESULT STDMETHODCALLTYPE h_Hp(ID3D12Device*d,const D3D12_HEAP_DESC*p,REFIID r,void**v){ In g; int64_t a=qpc();
-    bool rec=g_recHeap&&g.top&&v&&p->Properties.Type==D3D12_HEAP_TYPE_DEFAULT&&(p->Flags&D3D12_HEAP_FLAG_CREATE_NOT_ZEROED)&&p->SizeInBytes<=(128ull<<20);
+    bool rec=g_recHeap&&!g_recPausa&&g.top&&v&&p->Properties.Type==D3D12_HEAP_TYPE_DEFAULT&&(p->Flags&D3D12_HEAP_FLAG_CREATE_NOT_ZEROED)&&p->SizeInBytes<=(128ull<<20);
     if(rec&&SUCCEEDED(poolTake(g_ph,p->SizeInBytes,p->Alignment,p->Flags,0,p->Properties.Type,r,v))){
         // A engine pode ter despejado o heap antes de descarta-lo; garante que esta residente.
         ID3D12Pageable* pg=nullptr; if(SUCCEEDED(((IUnknown*)*v)->QueryInterface(IID_PPV_ARGS(&pg)))){ d->MakeResident(1,&pg); pg->Release(); } g_reuse++; return S_OK; }
@@ -311,6 +312,8 @@ static DWORD WINAPI samplerThread(void*){
         if(g_periodUs>0&&ms(now-g_lastPresent)<3000) for(int k=0;k<SAMPLED;k++) sampleOne(k); }
 }
 
+#include "menu.inl"
+
 // ---------- teclas ----------
 // Olha as teclas a cada 10 ms (a 200 ms, toques curtos se perdiam). Um toque e o som inteiro, sem repetir.
 static DWORD WINAPI keyThread(void*){
@@ -350,7 +353,7 @@ static DWORD WINAPI writerThread(void*){
     IDXGIAdapter3* ad=nullptr; { IDXGIFactory4* fa=nullptr; if(SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&fa)))){ fa->EnumAdapterByLuid(g_dev->GetAdapterLuid(),IID_PPV_ARGS(&ad)); fa->Release(); } }
     uint32_t vram=0; int64_t gprev=0; bool mods=false; uint64_t iu=0, ih=0; bool dead=false; uint32_t sk=0, tick=0, lh=0;
     for(;;){ const bool fim=g_fim; if(!fim) Sleep(200);
-        if(g_recUpload) iu=poolTrim(g_pu,g_capUpload); if(g_recHeap) ih=poolTrim(g_ph,g_capHeap);
+        if(g_recUpload) iu=poolTrim(g_pu,g_recPausa?0:g_capUpload); if(g_recHeap) ih=poolTrim(g_ph,g_recPausa?0:g_capHeap);
         if(tick%50==0) if(uint32_t k=g_slost.exchange(0)) logf("aviso: %u amostras perdidas",k);
         if(++tick%50==0&&(g_recUpload||g_recHeap)&&g_pu.hit+g_ph.hit!=lh){ lh=g_pu.hit+g_ph.hit; logf("reciclagem: upload %u reusos/%u criacoes (%llu MB, %llu ociosos), heaps %u/%u (%llu MB, %llu ociosos)",g_pu.hit.load(),g_pu.miss.load(),g_pu.held>>20,iu>>20,g_ph.hit.load(),g_ph.miss.load(),g_ph.held>>20,ih>>20); logf("residencia: %u retirados, %u reusados depois",g_evBloco.load(),g_evReuso.load()); }
         HRESULT why=dead?S_OK:g_dev->GetDeviceRemovedReason(); if(FAILED(why)){ dead=true; logf("CRASH-GPU DeviceRemovedReason=0x%08lX",why); logf("residencia: %u blocos nossos retirados da placa, %u reusados depois disso",g_evBloco.load(),g_evReuso.load()); __try{ dredGrava(); }__except(1){ logf("DRED: falha ao ler"); } }
@@ -398,7 +401,7 @@ static DWORD WINAPI initThread(void*){
     GetModuleFileNameW(g_self,g_dir,MAX_PATH); *wcsrchr(g_dir,L'\\')=0; wcscat_s(g_dir,L"\\sh2patch"); CreateDirectoryW(g_dir,nullptr);
     wchar_t p[MAX_PATH]; swprintf(p,MAX_PATH,L"%s\\sh2patch.log",g_dir); { wchar_t q[MAX_PATH]; swprintf(q,MAX_PATH,L"%s\\sh2patch-anterior.log",g_dir); MoveFileExW(p,q,MOVEFILE_REPLACE_EXISTING); } g_log=_wfopen(p,L"w");
     auto b=(uint8_t*)GetModuleHandleW(nullptr); auto nt=(IMAGE_NT_HEADERS*)(b+((IMAGE_DOS_HEADER*)b)->e_lfanew); auto sec=IMAGE_FIRST_SECTION(nt); g_text=b+sec->VirtualAddress; g_textN=sec->Misc.VirtualSize;
-    logf("SH2Patch 0.14 iniciado, exe timestamp=%lu %s",nt->FileHeader.TimeDateStamp,nt->FileHeader.TimeDateStamp==1737472969?"(versao conhecida)":"(VERSAO DESCONHECIDA)");
+    logf("SH2Patch 0.15-menu iniciado, exe timestamp=%lu %s",nt->FileHeader.TimeDateStamp,nt->FileHeader.TimeDateStamp==1737472969?"(versao conhecida)":"(VERSAO DESCONHECIDA)");
     swprintf(p,MAX_PATH,L"%s\\sh2patch.ini",g_dir); g_recUpload=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarUpload",0,p); g_recHeap=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarHeaps",0,p);
     g_capUpload=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoUploadMB",512,p)<<20; g_capHeap=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoHeapsMB",512,p)<<20;
     g_periodUs=GetPrivateProfileIntW(L"SH2Patch",L"AmostragemUs",1000,p); g_reg=GetPrivateProfileIntW(L"SH2Patch",L"Registro",1,p)!=0; if(!g_reg) g_periodUs=0;
@@ -412,7 +415,7 @@ static DWORD WINAPI initThread(void*){
     if(!fw.h||!GetModuleHandleW(L"D3D12Core.dll")){ logf("sem janela ou sem D3D12; instrumentacao desligada"); return 0; }
     g_hwnd=fw.h; g_mainTid=GetWindowThreadProcessId(fw.h,nullptr); logf("janela do jogo encontrada");
     if(!hookAll()) return 0;
-    CreateThread(nullptr,0,keyThread,nullptr,0,nullptr); CreateThread(nullptr,0,writerThread,nullptr,0,nullptr); HANDLE s=CreateThread(nullptr,0,samplerThread,nullptr,0,&g_samplerTid); if(s) SetThreadPriority(s,THREAD_PRIORITY_HIGHEST);
+    g_base=b; g_exeOk=nt->FileHeader.TimeDateStamp==1737472969; CreateThread(nullptr,0,menuThread,nullptr,0,nullptr); CreateThread(nullptr,0,keyThread,nullptr,0,nullptr); CreateThread(nullptr,0,writerThread,nullptr,0,nullptr); HANDLE s=CreateThread(nullptr,0,samplerThread,nullptr,0,&g_samplerTid); if(s) SetThreadPriority(s,THREAD_PRIORITY_HIGHEST);
     return 0;
 }
 BOOL WINAPI DllMain(HINSTANCE h,DWORD r,void*){

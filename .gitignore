@@ -10,3 +10,4 @@ fsr4/
 *.bin
 __pycache__/
 .claude/
+test/out-menu/
