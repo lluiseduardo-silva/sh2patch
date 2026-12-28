@@ -2,15 +2,26 @@
 
 Patch de fã para reduzir as travadas do remake de SILENT HILL 2 (2024) no PC. Sem vínculo com a Konami ou a Bloober Team. Não inclui nenhum arquivo do jogo.
 
-> **Downloads suspensos em 28/12/2026: o patch pode derrubar o jogo.** Com a 0.2.0-alpha e o ray tracing ligado, o jogo caiu nas 4 vezes em que carregamos um save do hospital depois de jogar na rua, com o erro de placa de vídeo `887A0006`. O jogo original passou 16 vezes pelo mesmo teste sem cair. A 0.1.0-alpha tem quase os mesmos ajustes e provavelmente cai também, mas não foi testada. Ainda não sabemos qual ajuste causa a queda, nem se ela acontece com o ray tracing desligado.
->
-> Se você já instalou, recomendamos [desinstalar](#instalar) até sair a correção. Se continuar usando, salve antes de carregar outra partida ou voltar ao menu.
+> **Se você usa a 0.1.0-alpha ou a 0.2.0-alpha, atualize.** A 0.2.0-alpha derrubava o jogo ao carregar uma partida com o ray tracing ligado (erro de placa de vídeo `887A0006`): 8 quedas em 8 ao carregar o mesmo save depois de jogar na rua. A 0.1.0-alpha tem o mesmo ajuste que causava isso. As duas foram retiradas. A 0.2.1-alpha passou por 15 carregamentos do mesmo save sem cair, em um computador.
 
-> **Versão de testes (0.2.0-alpha).** Só foi testada em um computador: Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória, Windows 11, 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
+> **Versão de testes (0.2.1-alpha).** Só foi testada em um computador: Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória, Windows 11, 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
 
 ## O que muda
 
-Medições no computador acima, quase sempre no mesmo trajeto, com poucas repetições. Use como indicação, não como promessa.
+Medições no computador acima. Use como indicação, não como promessa.
+
+**Patch completo contra o jogo original**, com ray tracing, sem VSync, no mesmo trajeto pela rua, repetido por um programa. Valor do meio, com o menor e o maior entre parênteses:
+
+| | Jogo original (19 voltas) | 0.2.1-alpha (12 voltas) |
+|---|---|---|
+| FPS médio | 75,7 (75,3 a 76,1) | 75,8 (75,7 a 75,9) |
+| 1% dos quadros mais lentos, em FPS | 51,5 (45,8 a 52,7) | 61,5 (60,5 a 62,5) |
+| 0,1% mais lentos, em FPS | 34,9 (19,3 a 36,5) | 47,0 (42,1 a 53,2) |
+| Travadas por minuto | 10,1 (8,6 a 13,1) | 1,9 (0,7 a 2,6) |
+
+Travada, aqui, é um quadro que leva mais de 1,5 vez o tempo dos vizinhos e pelo menos 4 ms a mais. O FPS médio não muda: o ganho é de regularidade. É um trajeto só, com os shaders já compilados; a primeira visita a uma área pode travar mais.
+
+**Cada ajuste, em testes mais antigos**, com poucas repetições:
 
 | Ajuste | Sem o ajuste | Com o ajuste |
 |---|---|---|
@@ -19,7 +30,7 @@ Medições no computador acima, quase sempre no mesmo trajeto, com poucas repeti
 | Método de oclusão: quadros acima de 16 ms | 1,9 a 2,5 por segundo | 0,8 por segundo |
 | Limite de geometria, com ray tracing: saltos acima de 5 ms | 2,3 por segundo | 0,8 por segundo (uma volta de cada) |
 
-Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos não se somam, e não há uma comparação medida do patch completo contra o jogo original.
+Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos não se somam. A linha do limite de geometria é da versão antiga, em que ele ficava sempre ligado.
 
 **Shaders de ray tracing (novo na 0.2.0):** contagem nos 40 segundos depois de carregar uma partida, com o ray tracing ligado.
 
@@ -31,8 +42,6 @@ Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos
 É uma volta de cada, em dias e versões do patch diferentes, e talvez não no mesmo save. A queda no número de compilações é clara. Já a dos quadros lentos pode ter ajuda do cache do driver. Com o ray tracing desligado, esse preparo não roda.
 
 **VSync:** com o VSync do jogo ligado e sem ray tracing, a imagem ficava presa na tela cerca de 3 vezes por volta. Com ele desligado, isso não aconteceu na volta medida. Esse ganho vem da opção do jogo, não do patch.
-
-**FPS médio:** o objetivo é a regularidade, não mais FPS. Não medi um aumento de FPS contra o jogo original.
 
 ## O que se perde em troca
 
@@ -49,8 +58,6 @@ Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos
 - Windows 10 ou 11 e placa de vídeo com DirectX 12.
 
 ## Instalar
-
-Os downloads estão suspensos por causa da queda descrita no início desta página. Estas instruções valem para quando houver uma versão corrigida.
 
 1. Baixe `SH2Patch-Instalador.exe` na página de releases, feche o jogo e abra o instalador. Ele encontra o jogo pela Steam ou pede a pasta.
 2. Clique em **Instalar**.
@@ -70,7 +77,7 @@ O patch não muda o FSR. Em placas compatíveis, o driver da AMD troca o FSR 3.1
 
 - Reaproveita blocos de memória de vídeo que o jogo cria e destrói durante a travessia.
 - Troca o método de oclusão que fazia a renderização esperar a placa de vídeo a cada quadro.
-- Limita a geometria de ray tracing montada em um mesmo quadro. O ray tracing continua sendo ligado e desligado nas opções do jogo.
+- Limita a geometria de ray tracing montada em um mesmo quadro, exceto nos carregamentos. O ray tracing continua sendo ligado e desligado nas opções do jogo.
 - Compila a lista de shaders do próprio jogo mais rápido, na abertura. A lista não cobre todos os shaders do jogo.
 - Grava as combinações de shaders que aparecem durante o jogo e faltam na lista, para compilá-las na próxima abertura, e já traz um mapa com as que encontramos ([mapa](mapa/mapa.upipelinecache)).
 - **Experimental:** com a opção Raytracing ligada, compila na abertura os shaders de ray tracing da lista, que o jogo ignora. Em um PC, as compilações de ray tracing nos 40 s depois de carregar a partida caíram de 382 para 6. A primeira abertura usa cerca de 1 GB a mais de memória RAM. Durante o jogo, o jogo ainda parece remontar o conjunto de shaders da cena quando aparecem materiais novos. `AquecerRT=0`, no `sh2patch.ini`, desliga.
@@ -79,7 +86,7 @@ O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e
 
 ## Problemas conhecidos
 
-- **O patch derruba o jogo ao carregar outra área com o ray tracing ligado** (erro `887A0006`): 4 quedas em 4 ao carregar o hospital, contra nenhuma em 16 no jogo original, em um computador. Houve também uma queda com o mesmo erro ao voltar ao menu, com uma versão interna anterior. Qual ajuste causa isso ainda está em investigação.
+- **Quedas do driver de vídeo:** a queda ao carregar uma partida veio do limite de geometria de ray tracing, que agora se desliga nos carregamentos. Não sabemos o motivo exato dentro do jogo, então salve antes de trocar de área e avise se cair. A 0.2.0-alpha também travou na tela inicial (`887A0007`) em 1 de 18 aberturas com ray tracing, sem causa conhecida. A 0.2.1-alpha não repetiu isso em 9.
 - A primeira visita a cada área ainda pode travar enquanto o jogo compila shaders. Com ray tracing, houve ainda 176 compilações ao longo de uma partida de 12 minutos, em segundo plano. Tudo indica que são o jogo remontando o conjunto de shaders da cena, e não shaders que faltaram na lista.
 - Restam travadas pequenas, de 15 a 23 ms, em pontos fixos.
 - Se outro mod já usa `version.dll`, o instalador não continua.
