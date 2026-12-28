@@ -339,12 +339,17 @@ static DWORD WINAPI samplerThread(void*){
 
 // ---------- teclas ----------
 // Olha as teclas a cada 10 ms (a 200 ms, toques curtos se perdiam). Um toque e o som inteiro, sem repetir.
+#include "controle.inl"
+static int g_marcaPad;
 static DWORD WINAPI keyThread(void*){
-    bool f9=true, f10=true; int64_t ult=0;
+    bool f9=true, f10=true, padOk=false; int64_t ult=0; Pad pad;
     for(;;){ Sleep(10); if(g_fim) return 0;
         DWORD pid=0; GetWindowThreadProcessId(GetForegroundWindow(),&pid); bool meu=pid==GetCurrentProcessId();
         bool a=meu&&(GetAsyncKeyState(VK_F9)&0x8000), b=meu&&(GetAsyncKeyState(VK_F10)&0x8000);
         if(a&&!f9){ g_marker=1; logf("marcador F9"); MessageBeep(MB_OK); } f9=a;
+        if(g_marcaPad&&!pad.f&&g_lastPresent){ pad.f=padAcha(); if(!pad.f){ g_marcaPad=0; logf("controle: XInput nao encontrado"); } }
+        const bool toque=pad.toque((uint16_t)g_marcaPad); if(pad.visto&&!padOk){ padOk=true; logf("controle encontrado, combinacao %X",g_marcaPad); }
+        if(toque&&meu){ g_marker=1; logf("marcador controle"); MessageBeep(MB_OK); }
         if(b&&!f10&&(g_blasLim||g_oclN||(g_hzb&&g_hzbNovo>=0))&&(!ult||ms(qpc()-ult)>300)){ bool l=alterna();
             // Ligado: tres notas subindo. Desligado: uma nota grave e longa.
             if(l){ Beep(660,110); Beep(990,110); Beep(1480,220); } else Beep(220,700);
@@ -442,7 +447,7 @@ static DWORD WINAPI initThread(void*){
     if(!fw.h||!GetModuleHandleW(L"D3D12Core.dll")){ logf("sem janela ou sem D3D12; instrumentacao desligada"); return 0; }
     g_hwnd=fw.h; g_mainTid=GetWindowThreadProcessId(fw.h,nullptr); logf("janela do jogo encontrada");
     if(!hookAll()) return 0;
-    g_base=b; g_exeOk=nt->FileHeader.TimeDateStamp==1737472969; CreateThread(nullptr,0,menuThread,nullptr,0,nullptr); if(g_reg) CreateThread(nullptr,0,keyThread,nullptr,0,nullptr); /* F9 e F10 so servem para medir */ CreateThread(nullptr,0,writerThread,nullptr,0,nullptr); if(g_blasLim) CreateThread(nullptr,0,blasThread,nullptr,0,nullptr); HANDLE s=CreateThread(nullptr,0,samplerThread,nullptr,0,&g_samplerTid); if(s) SetThreadPriority(s,THREAD_PRIORITY_HIGHEST);
+    g_base=b; g_exeOk=nt->FileHeader.TimeDateStamp==1737472969; CreateThread(nullptr,0,menuThread,nullptr,0,nullptr); g_marcaPad=(int)GetPrivateProfileIntW(L"SH2Patch",L"MarcaControle",0xC0,p)&0xFFFF; if(g_reg) CreateThread(nullptr,0,keyThread,nullptr,0,nullptr); /* F9 e F10 so servem para medir */ CreateThread(nullptr,0,writerThread,nullptr,0,nullptr); if(g_blasLim) CreateThread(nullptr,0,blasThread,nullptr,0,nullptr); HANDLE s=CreateThread(nullptr,0,samplerThread,nullptr,0,&g_samplerTid); if(s) SetThreadPriority(s,THREAD_PRIORITY_HIGHEST);
     return 0;
 }
 BOOL WINAPI DllMain(HINSTANCE h,DWORD r,void*){
