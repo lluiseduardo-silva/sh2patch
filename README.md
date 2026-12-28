@@ -2,14 +2,41 @@
 
 Patch de fã para reduzir as travadas do remake de SILENT HILL 2 (2024) no PC. Sem vínculo com a Konami ou a Bloober Team. Não inclui nenhum arquivo do jogo.
 
+> **Versão de testes (0.1.0-alpha).** Só foi testada em um computador: Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória, Windows 11, 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
+
+## O que muda
+
+Medições no computador acima, quase sempre no mesmo trajeto, com poucas repetições. Use como indicação, não como promessa.
+
+| Ajuste | Sem o ajuste | Com o ajuste |
+|---|---|---|
+| Folga na oclusão: quadros acima de 16 ms | 1,2 a 1,4 por segundo | 0,6 a 0,7 por segundo |
+| Folga na oclusão: saltos acima de 5 ms entre quadros | 3,0 a 3,6 por segundo | 1,1 a 1,2 por segundo |
+| Método de oclusão: quadros acima de 16 ms | 1,9 a 2,5 por segundo | 0,8 por segundo |
+| Limite de geometria, com ray tracing: saltos acima de 5 ms | 2,3 por segundo | 0,8 por segundo (uma volta de cada) |
+
+Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos não se somam, e não há uma comparação medida do patch completo contra o jogo original.
+
+**VSync:** com o VSync do jogo ligado e sem ray tracing, a imagem ficava presa na tela cerca de 3 vezes por volta. Com ele desligado, isso não aconteceu na volta medida. Esse ganho vem da opção do jogo, não do patch.
+
+**FPS médio:** o objetivo é a regularidade, não mais FPS. Não medi um aumento de FPS contra o jogo original.
+
+## O que se perde em troca
+
+- **Um pouco de latência:** a placa de vídeo termina cada quadro de 4 a 5 ms mais tarde.
+- **Objetos podem aparecer um quadro depois** quando saem de trás de uma parede.
+- **Mais memória de vídeo:** o patch guarda blocos que o jogo descartaria, com até 1 GB ocioso, e evita liberar texturas de sombra até 2 GB. Pode ser ruim em placas com pouca memória. Isso não foi testado.
+- **Abertura mais pesada:** o preparo dos shaders usa 75% dos núcleos do processador, contra 20% no jogo original.
+- **Corte na imagem:** sem o VSync e sem FreeSync ou G-Sync, a imagem pode parecer cortada ao girar a câmera.
+
 ## Requisitos
 
 - Versão da Steam, build 17080069. O instalador recusa qualquer outra versão.
-- Windows 10 ou 11 e placa de vídeo com DirectX 12. Só foi testado em uma máquina, com Windows 11 e uma RX 9070 XT.
+- Windows 10 ou 11 e placa de vídeo com DirectX 12.
 
 ## Instalar
 
-1. Feche o jogo e abra `SH2Patch-Instalador.exe`. Ele encontra o jogo pela Steam ou pede a pasta.
+1. Baixe `SH2Patch-Instalador.exe` na página de releases, feche o jogo e abra o instalador. Ele encontra o jogo pela Steam ou pede a pasta.
 2. Clique em **Instalar**.
 3. Nas opções do jogo, desligue o VSync. Se o monitor tiver FreeSync ou G-Sync, deixe-o ligado.
 
@@ -32,7 +59,8 @@ O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e
 ## Problemas conhecidos
 
 - Houve um travamento do driver de vídeo ao voltar ao menu com o ray tracing ligado. A causa não foi descoberta, e o patch não está descartado. Salve antes de voltar ao menu.
-- Restam travadas pequenas, de 15 a 23 ms, em alguns pontos fixos.
+- A primeira visita a cada área ainda pode travar, principalmente com ray tracing, enquanto o jogo compila shaders. Nas visitas seguintes melhora.
+- Restam travadas pequenas, de 15 a 23 ms, em pontos fixos.
 - Se outro mod já usa `version.dll`, o instalador não continua.
 
 ## Teclas

@@ -1,5 +1,7 @@
 # Notas técnicas e histórico
 
+Os números 0.1 a 0.14.1 abaixo são versões internas, anteriores à primeira publicação. A 0.1.0-alpha corresponde à 0.14.1 interna.
+
 Medições feitas em um único computador (Ryzen 7 9800X3D, RX 9070 XT, 1440p), quase sempre no mesmo trajeto. As capturas citadas não estão no repositório.
 
 Perfis (`instalar.ps1 -Perfil ...`, com o jogo fechado):
@@ -49,3 +51,5 @@ Instalador unico: `-Perfil completo -Leve` deixa o ray tracing liberado e a opca
 0.13: `tools/tela.py DIR TAG` lista quando a imagem fica presa na tela com o jogo em dia. Configuracao recomendada: **VSync desligado no jogo e taxa variavel (FreeSync) ligada**. Com VSync ligado e sem ray tracing a imagem ficava presa ~10 ms cerca de 3 vezes por volta (211134, 212752); com VSync desligado, nenhuma vez (234745), sem perda de FPS. A causa interna nao foi provada.
 
 0.14: instalador único em `instalador/`. Chave `Registro=0` no `sh2patch.ini`: grava só o `sh2patch.log`, sem os CSV por quadro (padrão do instalador; `instalar.ps1` continua gravando).
+
+0.14.1: informações de versão na DLL; F9 e F10 só são lidos com `Registro=1`. Publicada como 0.1.0-alpha.
