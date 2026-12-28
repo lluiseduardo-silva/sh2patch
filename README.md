@@ -21,10 +21,10 @@ Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos
 
 | | Sem o preparo, 1ª vez | Sem o preparo, driver já aquecido | Com o preparo |
 |---|---|---|---|
-| Shaders de ray tracing compilados | 382 | 374 | 6 |
+| Compilações de ray tracing | 382 | 374 | 6 |
 | Quadros acima de 50 ms | 18 | 8 | 6 |
 
-É uma volta de cada, em dias e versões do patch diferentes, e talvez não no mesmo save. A queda no número de shaders é clara. Já a dos quadros lentos pode ter ajuda do cache do driver. Com o ray tracing desligado, esse preparo não roda.
+É uma volta de cada, em dias e versões do patch diferentes, e talvez não no mesmo save. A queda no número de compilações é clara. Já a dos quadros lentos pode ter ajuda do cache do driver. Com o ray tracing desligado, esse preparo não roda.
 
 **VSync:** com o VSync do jogo ligado e sem ray tracing, a imagem ficava presa na tela cerca de 3 vezes por volta. Com ele desligado, isso não aconteceu na volta medida. Esse ganho vem da opção do jogo, não do patch.
 
@@ -67,7 +67,7 @@ O patch não muda o FSR. Em placas compatíveis, o driver da AMD troca o FSR 3.1
 - Limita a geometria de ray tracing montada em um mesmo quadro. O ray tracing continua sendo ligado e desligado nas opções do jogo.
 - Compila a lista de shaders do próprio jogo mais rápido, na abertura. A lista não cobre todos os shaders do jogo.
 - Grava as combinações de shaders que aparecem durante o jogo e faltam na lista, para compilá-las na próxima abertura, e já traz um mapa com as que encontramos ([mapa](mapa/mapa.upipelinecache)).
-- **Experimental:** com a opção Raytracing ligada, compila na abertura os shaders de ray tracing da lista, que o jogo ignora. Em um PC, as compilações de ray tracing nos 40 s depois de carregar a partida caíram de 382 para 6. A primeira abertura usa cerca de 1 GB a mais de memória RAM. Durante o jogo, o conjunto de shaders da cena ainda é remontado quando aparecem materiais novos. `AquecerRT=0`, no `sh2patch.ini`, desliga.
+- **Experimental:** com a opção Raytracing ligada, compila na abertura os shaders de ray tracing da lista, que o jogo ignora. Em um PC, as compilações de ray tracing nos 40 s depois de carregar a partida caíram de 382 para 6. A primeira abertura usa cerca de 1 GB a mais de memória RAM. Durante o jogo, o jogo ainda parece remontar o conjunto de shaders da cena quando aparecem materiais novos. `AquecerRT=0`, no `sh2patch.ini`, desliga.
 
 O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e a pasta `sh2patch` em `SHProto\Binaries\Win64`, e algumas chaves no `Engine.ini`. O original fica guardado em `Engine.ini.antes-do-sh2patch`.
 
