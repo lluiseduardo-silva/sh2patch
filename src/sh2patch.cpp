@@ -93,6 +93,7 @@ static ID3D12CommandQueue* g_q; static ID3D12Fence* g_fence; static std::atomic<
 static const uint32_t GN=1<<12; static std::atomic<int64_t> g_gdone[GN]; static std::atomic<uint64_t> g_gseen{0}; static HANDLE g_gev;
 static const uint32_t RN=1<<14; static Frame g_ring[RN]; static std::atomic<uint32_t> g_w{0}; static uint32_t g_r=0;
 static std::atomic<int64_t> g_lastPresent{0}; static std::atomic<uint32_t> g_frameNo{0};
+static std::atomic<uint32_t> g_cuboTex{0}, g_cuboPed{0}; // cubo.inl
 static float g_ema=16.f; static std::atomic<float> g_thr{40.f};
 
 // Pedidos na fila do motor (FRayTracingGeometryManager): total do vetor menos as posicoes livres. Leitura sem trava, so para decidir.
@@ -101,11 +102,13 @@ static volatile LONG* g_blasFila; static int blasPend(){ LONG n=g_blasFila[0]-g_
 // pela cidade a fila simulada chegou a 173; nos carregamentos, de 257 a 454, ate 13 s depois da parada. Volta depois de 15 s calmos.
 // Muita geometria montada em 100 ms so adia essa volta: na 0.2.1 ela tambem soltava o limite, e andando pela rua isso acontecia bem no
 // quadro da rajada, que entao era montada de uma vez (travada nova 16 s depois da primeira cena, em 6 de 12 voltas).
+// Na rua a fila tambem passou de 200 (ate 248), com 3 a 17 ms sem quadro; nos carregamentos, com 22 a 37 ms. Por isso a fila acima de
+// 200 so solta o limite com mais de 20 ms sem quadro, ou acima de 350 em qualquer caso.
 static DWORD WINAPI blasThread(void*){
-    const int FILA=200; const double PARADA=150, CALMA=15000; int64_t agito=qpc(), jan=agito; uint32_t t0=g_blasTot; int pico=0;
+    const int FILA=200, CHEIA=350; const double PARADA=150, LENTO=20, CALMA=15000; int64_t agito=qpc(), jan=agito; uint32_t t0=g_blasTot; int pico=0;
     for(;;){ Sleep(5); if(g_fim) return 0; int64_t now=qpc(), lp=g_lastPresent; int n=blasPend(); double par=lp&&now>lp?ms(now-lp):0; if(n>pico) pico=n;
         uint32_t t=g_blasTot, d=t-t0; if(ms(now-jan)>=100){ jan=now; t0=t; }
-        bool a=!lp||par>PARADA||n>FILA; if(a||d>(uint32_t)FILA) agito=now;
+        bool a=!lp||par>PARADA||n>CHEIA||(n>FILA&&par>LENTO); if(a||d>(uint32_t)FILA) agito=now;
         if(a&&!g_blasSolto){ g_blasSolto=true; blasEscreve(); logf("ray tracing: limite solto (fila %d, pico %d, %.0f ms sem quadro)",n,pico,par); pico=0; }
         else if(g_blasSolto&&ms(now-agito)>CALMA){ g_blasSolto=false; blasEscreve(); logf("ray tracing: limite aplicado (fila %d)",n); pico=0; }
     }
@@ -375,6 +378,7 @@ static DWORD WINAPI writerThread(void*){
     for(;;){ const bool fim=g_fim; if(!fim) Sleep(200);
         if(g_recUpload) iu=poolTrim(g_pu,g_recPausa?0:g_capUpload); if(g_recHeap) ih=poolTrim(g_ph,g_recPausa?0:g_capHeap);
         if(tick%50==0) if(uint32_t k=g_slost.exchange(0)) logf("aviso: %u amostras perdidas",k);
+        { static uint32_t ct=0; const uint32_t k=g_cuboTex; if(k!=ct&&tick%50==0){ logf("texturas de cubo: %u criadas, %u pedacos",k,g_cuboPed.load()); ct=k; } }
         if(++tick%50==0&&(g_recUpload||g_recHeap)&&g_pu.hit+g_ph.hit!=lh){ lh=g_pu.hit+g_ph.hit; logf("reciclagem: upload %u reusos/%u criacoes (%llu MB, %llu ociosos), heaps %u/%u (%llu MB, %llu ociosos)",g_pu.hit.load(),g_pu.miss.load(),g_pu.held>>20,iu>>20,g_ph.hit.load(),g_ph.miss.load(),g_ph.held>>20,ih>>20); logf("residencia: %u retirados, %u reusados depois",g_evBloco.load(),g_evReuso.load()); }
         HRESULT why=dead?S_OK:g_dev->GetDeviceRemovedReason(); if(FAILED(why)){ dead=true; logf("CRASH-GPU DeviceRemovedReason=0x%08lX",why); logf("residencia: %u blocos nossos retirados da placa, %u reusados depois disso",g_evBloco.load(),g_evReuso.load()); __try{ dredGrava(); }__except(1){ logf("DRED: falha ao ler"); } }
         if(uint32_t k=g_skipped.exchange(0)){ sk+=k; logf("aviso: %u Presents sem marcacao (total %u)",k,sk); }
@@ -417,6 +421,7 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS* e){
 struct FindWin{ HWND h; };
 static BOOL CALLBACK ew(HWND h,LPARAM l){ DWORD p; GetWindowThreadProcessId(h,&p); wchar_t c[64]; if(p==GetCurrentProcessId()&&IsWindowVisible(h)&&GetClassNameW(h,c,64)&&!wcscmp(c,L"UnrealWindow")){ ((FindWin*)l)->h=h; return FALSE;} return TRUE; }
 #include "mapa.inl"
+#include "cubo.inl"
 static DWORD WINAPI initThread(void*){
     LARGE_INTEGER q; QueryPerformanceFrequency(&q); g_qpf=(double)q.QuadPart; g_t0=qpc(); { uint64_t c0=__rdtsc(); int64_t q0=qpc(); Sleep(50); g_tscMs=(double)(__rdtsc()-c0)/ms(qpc()-q0); }
     GetModuleFileNameW(g_self,g_dir,MAX_PATH); *wcsrchr(g_dir,L'\\')=0; wcscat_s(g_dir,L"\\sh2patch"); CreateDirectoryW(g_dir,nullptr);
@@ -429,7 +434,7 @@ static DWORD WINAPI initThread(void*){
     if(nt->FileHeader.TimeDateStamp==1737472969){ g_hzb=(volatile LONG*)(b+0x8220704); g_hzbNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoHZB",-1,p); g_altSeg=GetPrivateProfileIntW(L"SH2Patch",L"AlternarSeg",0,p);
         g_oclNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoQuadros",0,p); if(g_oclNovo>=2&&g_oclNovo<=3&&g_hzbNovo==0&&oclInstala(b)){ oclEscreve(g_oclNovo); logf("oclusao: %ld quadros de folga",*g_oclN); }
         g_blasNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"LimiteBLAS",0,p); if(g_blasNovo>0){ g_blasLim=(volatile LONG*)(b+0x7E28824); g_blasJogo=*g_blasLim; if(g_blasJogo!=-1){ logf("ray tracing: limite inesperado %d, nao aplicado",g_blasJogo); g_blasLim=nullptr; } else { blasAplica(true); g_blasFila=(volatile LONG*)(b+0x82633F0+0x30); logf("ray tracing: no maximo %d triangulos de geometria por quadro, fora dos carregamentos",g_blasNovo); } } }
-    if(nt->FileHeader.TimeDateStamp==1737472969) mapaInstala(b,(int)GetPrivateProfileIntW(L"SH2Patch",L"AquecerRT",1,p));
+    if(nt->FileHeader.TimeDateStamp==1737472969) { mapaInstala(b,(int)GetPrivateProfileIntW(L"SH2Patch",L"AquecerRT",1,p)); cuboInstala(b,(int)GetPrivateProfileIntW(L"SH2Patch",L"JuntarCubo",1,p)); }
     logf("ReciclarUpload=%d ReciclarHeaps=%d, amostragem=%d us%s",g_recUpload,g_recHeap,g_periodUs,g_periodUs>0?"":" (modo leve)"); if(!g_reg) logf("registro por quadro desligado");
     if(GetPrivateProfileIntW(L"SH2Patch",L"DRED",0,p)) dredLiga();
     AddVectoredExceptionHandler(0,veh);
