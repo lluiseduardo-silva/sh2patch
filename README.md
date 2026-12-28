@@ -54,7 +54,7 @@ A tecla pode ser trocada em `TeclaMenu`, no `sh2patch.ini`.
 
 ## Teclas
 
-F10 liga e desliga um dos ajustes, para comparação. F9 põe um marcador no registro, quando o registro detalhado está ligado no instalador.
+Só funcionam com o registro detalhado ligado no instalador. F10 liga e desliga um dos ajustes, para comparação. F9 põe um marcador no registro. Sem o registro, o patch não lê o teclado.
 
 ## Contribuir com o mapa de shaders
 
@@ -70,3 +70,7 @@ Precisa do Visual Studio 2022 Build Tools com C++. Rode `build.cmd`: a DLL sai e
 - `instalar.ps1` e `desinstalar.ps1` servem para desenvolvimento, com os perfis de medição.
 
 As medições e o histórico estão em [docs/NOTAS.md](docs/NOTAS.md).
+
+## Antivírus
+
+O Windows Defender já acusou compilações de teste do patch como `Trojan:Win32/Wacatac.C!ml`, um nome dado por aprendizado de máquina. O patch carrega uma DLL sem assinatura dentro do jogo e altera código na memória, o que se parece com o comportamento de alguns vírus. Se isso acontecer com um arquivo baixado, não o libere sem antes comparar o SHA-256 com o publicado na página da versão.

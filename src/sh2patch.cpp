@@ -402,7 +402,7 @@ static DWORD WINAPI initThread(void*){
     GetModuleFileNameW(g_self,g_dir,MAX_PATH); *wcsrchr(g_dir,L'\\')=0; wcscat_s(g_dir,L"\\sh2patch"); CreateDirectoryW(g_dir,nullptr);
     wchar_t p[MAX_PATH]; swprintf(p,MAX_PATH,L"%s\\sh2patch.log",g_dir); { wchar_t q[MAX_PATH]; swprintf(q,MAX_PATH,L"%s\\sh2patch-anterior.log",g_dir); MoveFileExW(p,q,MOVEFILE_REPLACE_EXISTING); } g_log=_wfopen(p,L"w");
     auto b=(uint8_t*)GetModuleHandleW(nullptr); auto nt=(IMAGE_NT_HEADERS*)(b+((IMAGE_DOS_HEADER*)b)->e_lfanew); auto sec=IMAGE_FIRST_SECTION(nt); g_text=b+sec->VirtualAddress; g_textN=sec->Misc.VirtualSize;
-    logf("SH2Patch 0.15-menu iniciado, exe timestamp=%lu %s",nt->FileHeader.TimeDateStamp,nt->FileHeader.TimeDateStamp==1737472969?"(versao conhecida)":"(VERSAO DESCONHECIDA)");
+    logf("SH2Patch 0.15-mapa iniciado, exe timestamp=%lu %s",nt->FileHeader.TimeDateStamp,nt->FileHeader.TimeDateStamp==1737472969?"(versao conhecida)":"(VERSAO DESCONHECIDA)");
     swprintf(p,MAX_PATH,L"%s\\sh2patch.ini",g_dir); g_recUpload=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarUpload",0,p); g_recHeap=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarHeaps",0,p);
     g_capUpload=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoUploadMB",512,p)<<20; g_capHeap=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoHeapsMB",512,p)<<20;
     g_periodUs=GetPrivateProfileIntW(L"SH2Patch",L"AmostragemUs",1000,p); g_reg=GetPrivateProfileIntW(L"SH2Patch",L"Registro",1,p)!=0; if(!g_reg) g_periodUs=0;
@@ -417,7 +417,7 @@ static DWORD WINAPI initThread(void*){
     if(!fw.h||!GetModuleHandleW(L"D3D12Core.dll")){ logf("sem janela ou sem D3D12; instrumentacao desligada"); return 0; }
     g_hwnd=fw.h; g_mainTid=GetWindowThreadProcessId(fw.h,nullptr); logf("janela do jogo encontrada");
     if(!hookAll()) return 0;
-    g_base=b; g_exeOk=nt->FileHeader.TimeDateStamp==1737472969; CreateThread(nullptr,0,menuThread,nullptr,0,nullptr); CreateThread(nullptr,0,keyThread,nullptr,0,nullptr); CreateThread(nullptr,0,writerThread,nullptr,0,nullptr); HANDLE s=CreateThread(nullptr,0,samplerThread,nullptr,0,&g_samplerTid); if(s) SetThreadPriority(s,THREAD_PRIORITY_HIGHEST);
+    g_base=b; g_exeOk=nt->FileHeader.TimeDateStamp==1737472969; CreateThread(nullptr,0,menuThread,nullptr,0,nullptr); if(g_reg) CreateThread(nullptr,0,keyThread,nullptr,0,nullptr); /* F9 e F10 so servem para medir */ CreateThread(nullptr,0,writerThread,nullptr,0,nullptr); HANDLE s=CreateThread(nullptr,0,samplerThread,nullptr,0,&g_samplerTid); if(s) SetThreadPriority(s,THREAD_PRIORITY_HIGHEST);
     return 0;
 }
 BOOL WINAPI DllMain(HINSTANCE h,DWORD r,void*){

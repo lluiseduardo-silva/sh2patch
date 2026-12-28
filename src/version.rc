@@ -1,0 +1,25 @@
+#include <winver.h>
+1 VERSIONINFO
+FILEVERSION 0,15,0,0
+PRODUCTVERSION 0,15,0,0
+FILEOS 0x40004
+FILETYPE 2
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041604B0"
+    BEGIN
+      VALUE "FileDescription", "SH2Patch - patch de desempenho para SILENT HILL 2"
+      VALUE "ProductName", "SH2Patch"
+      VALUE "InternalName", "SH2Patch"
+      VALUE "OriginalFilename", "version.dll"
+      VALUE "Comments", "Projeto de fã. Carregado pelo jogo no lugar da version.dll do Windows, que continua atendendo as chamadas originais."
+      VALUE "ProductVersion", "0.15"
+      VALUE "FileVersion", "0.15"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0416, 1200
+  END
+END
