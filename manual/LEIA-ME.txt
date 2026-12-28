@@ -1,4 +1,4 @@
-﻿SH2Patch 0.2.0-alpha: instalação manual
+﻿SH2Patch 0.2.1-alpha: instalação manual
 
 Só para a versão da Steam, build 17080069. Diferente do instalador, aqui ninguém confere a versão do jogo por você.
 

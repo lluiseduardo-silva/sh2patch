@@ -63,7 +63,11 @@ static bool oclInstala(uint8_t* b){
 // Limite de triangulos de geometria de ray tracing (BLAS) construidos por quadro: r.RayTracing.Geometry.
 // MaxBuiltPrimitivesPerFrame, -1 no jogo (constroi tudo de uma vez). O motor le o valor a cada quadro.
 static volatile LONG* g_blasLim; static int g_blasNovo=0, g_blasJogo=-1; static std::atomic<bool> g_blasLiga{true};
-static void blasAplica(bool l){ g_blasLiga=l; if(g_blasLim) InterlockedExchange(g_blasLim,l?g_blasNovo:g_blasJogo); }
+// Com o limite, o motor guarda os pedidos em uma fila, e a placa travava (887A0006) ao carregar outra area com ela cheia.
+// Por isso o limite so vale com o jogo correndo normalmente: blasThread o solta nos carregamentos, e o motor volta a montar na hora.
+static std::atomic<bool> g_blasSolto{true}; static std::atomic<uint32_t> g_blasTot{0};
+static void blasEscreve(){ if(!g_blasLim) return; LONG q=g_blasLiga&&!g_blasSolto?g_blasNovo:g_blasJogo; if(*g_blasLim!=q) InterlockedExchange(g_blasLim,q); }
+static void blasAplica(bool l){ g_blasLiga=l; blasEscreve(); }
 // O que o F10 (e AlternarSeg) alterna: o ajuste mais novo em teste. Devolve o novo estado.
 static bool alterna(){ bool l;
     if(g_blasLim){ l=!g_blasLiga; blasAplica(l); logf("alterna: limite de geometria de ray tracing %s (%ld)",l?"LIGADO":"DESLIGADO",*g_blasLim); }
@@ -90,6 +94,20 @@ static const uint32_t GN=1<<12; static std::atomic<int64_t> g_gdone[GN]; static 
 static const uint32_t RN=1<<14; static Frame g_ring[RN]; static std::atomic<uint32_t> g_w{0}; static uint32_t g_r=0;
 static std::atomic<int64_t> g_lastPresent{0}; static std::atomic<uint32_t> g_frameNo{0};
 static float g_ema=16.f; static std::atomic<float> g_thr{40.f};
+
+// Pedidos na fila do motor (FRayTracingGeometryManager): total do vetor menos as posicoes livres. Leitura sem trava, so para decidir.
+static volatile LONG* g_blasFila; static int blasPend(){ LONG n=g_blasFila[0]-g_blasFila[11]; return n>0&&n<1000000?(int)n:0; }
+// Solta o limite quando o jogo fica 150 ms sem apresentar quadro (carregamento) ou a fila passa de 200 pedidos. Nos registros, andando
+// pela cidade a fila simulada chegou a 173; nos carregamentos, de 257 a 454, ate 13 s depois da parada. Volta depois de 15 s calmos.
+static DWORD WINAPI blasThread(void*){
+    const int FILA=200; const double PARADA=150, CALMA=15000; int64_t agito=qpc(), jan=agito; uint32_t t0=g_blasTot; int pico=0;
+    for(;;){ Sleep(5); if(g_fim) return 0; int64_t now=qpc(), lp=g_lastPresent; int n=blasPend(); double par=lp&&now>lp?ms(now-lp):0; if(n>pico) pico=n;
+        uint32_t t=g_blasTot, d=t-t0; if(ms(now-jan)>=100){ jan=now; t0=t; }
+        bool a=!lp||par>PARADA||n>FILA||d>(uint32_t)FILA; if(a) agito=now;
+        if(a&&!g_blasSolto){ g_blasSolto=true; blasEscreve(); logf("ray tracing: limite solto (fila %d, pico %d, %.0f ms sem quadro)",n,pico,par); pico=0; }
+        else if(g_blasSolto&&ms(now-agito)>CALMA){ g_blasSolto=false; blasEscreve(); logf("ray tracing: limite aplicado (fila %d)",n); pico=0; }
+    }
+}
 
 // Ultimo quadro que de fato chegou ao monitor (numero do Present, contagem de atualizacoes da tela e instante), lido sem interceptar o Present.
 static void onFrame(IDXGISwapChain3* sc){
@@ -222,7 +240,7 @@ static void countBuild(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC*
     uint64_t p=0; for(UINT i=0;i<in.NumDescs;i++){ auto g=in.DescsLayout==D3D12_ELEMENTS_LAYOUT_ARRAY?&in.pGeometryDescs[i]:in.ppGeometryDescs[i];
         if(g->Type==D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES) p+=(g->Triangles.IndexCount?g->Triangles.IndexCount:g->Triangles.VertexCount)/3; else p+=g->AABBs.AABBCount; }
     if(in.Flags&D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PERFORM_UPDATE){ g_blasUpd++; return; }
-    g_blas++; g_prims+=p; uint64_t m=g_maxPrims; while(p>m&&!g_maxPrims.compare_exchange_weak(m,p));
+    g_blas++; g_blasTot++; g_prims+=p; uint64_t m=g_maxPrims; while(p>m&&!g_maxPrims.compare_exchange_weak(m,p));
 }
 // Ate 4 vtables distintas de command list; cada uma tem o seu original.
 static BuildFn o_Bd[4];
@@ -402,13 +420,13 @@ static DWORD WINAPI initThread(void*){
     GetModuleFileNameW(g_self,g_dir,MAX_PATH); *wcsrchr(g_dir,L'\\')=0; wcscat_s(g_dir,L"\\sh2patch"); CreateDirectoryW(g_dir,nullptr);
     wchar_t p[MAX_PATH]; swprintf(p,MAX_PATH,L"%s\\sh2patch.log",g_dir); { wchar_t q[MAX_PATH]; swprintf(q,MAX_PATH,L"%s\\sh2patch-anterior.log",g_dir); MoveFileExW(p,q,MOVEFILE_REPLACE_EXISTING); } g_log=_wfopen(p,L"w");
     auto b=(uint8_t*)GetModuleHandleW(nullptr); auto nt=(IMAGE_NT_HEADERS*)(b+((IMAGE_DOS_HEADER*)b)->e_lfanew); auto sec=IMAGE_FIRST_SECTION(nt); g_text=b+sec->VirtualAddress; g_textN=sec->Misc.VirtualSize;
-    logf("SH2Patch 0.2.0-alpha iniciado, exe timestamp=%lu %s",nt->FileHeader.TimeDateStamp,nt->FileHeader.TimeDateStamp==1737472969?"(versao conhecida)":"(VERSAO DESCONHECIDA)");
+    logf("SH2Patch 0.2.1-alpha iniciado, exe timestamp=%lu %s",nt->FileHeader.TimeDateStamp,nt->FileHeader.TimeDateStamp==1737472969?"(versao conhecida)":"(VERSAO DESCONHECIDA)");
     swprintf(p,MAX_PATH,L"%s\\sh2patch.ini",g_dir); g_recUpload=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarUpload",0,p); g_recHeap=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarHeaps",0,p);
     g_capUpload=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoUploadMB",512,p)<<20; g_capHeap=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoHeapsMB",512,p)<<20;
     g_periodUs=GetPrivateProfileIntW(L"SH2Patch",L"AmostragemUs",1000,p); g_reg=GetPrivateProfileIntW(L"SH2Patch",L"Registro",1,p)!=0; if(!g_reg) g_periodUs=0;
     if(nt->FileHeader.TimeDateStamp==1737472969){ g_hzb=(volatile LONG*)(b+0x8220704); g_hzbNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoHZB",-1,p); g_altSeg=GetPrivateProfileIntW(L"SH2Patch",L"AlternarSeg",0,p);
         g_oclNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoQuadros",0,p); if(g_oclNovo>=2&&g_oclNovo<=3&&g_hzbNovo==0&&oclInstala(b)){ oclEscreve(g_oclNovo); logf("oclusao: %ld quadros de folga",*g_oclN); }
-        g_blasNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"LimiteBLAS",0,p); if(g_blasNovo>0){ g_blasLim=(volatile LONG*)(b+0x7E28824); g_blasJogo=*g_blasLim; if(g_blasJogo!=-1){ logf("ray tracing: limite inesperado %d, nao aplicado",g_blasJogo); g_blasLim=nullptr; } else { blasAplica(true); logf("ray tracing: no maximo %d triangulos de geometria por quadro",g_blasNovo); } } }
+        g_blasNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"LimiteBLAS",0,p); if(g_blasNovo>0){ g_blasLim=(volatile LONG*)(b+0x7E28824); g_blasJogo=*g_blasLim; if(g_blasJogo!=-1){ logf("ray tracing: limite inesperado %d, nao aplicado",g_blasJogo); g_blasLim=nullptr; } else { blasAplica(true); g_blasFila=(volatile LONG*)(b+0x82633F0+0x30); logf("ray tracing: no maximo %d triangulos de geometria por quadro, fora dos carregamentos",g_blasNovo); } } }
     if(nt->FileHeader.TimeDateStamp==1737472969) mapaInstala(b,(int)GetPrivateProfileIntW(L"SH2Patch",L"AquecerRT",1,p));
     logf("ReciclarUpload=%d ReciclarHeaps=%d, amostragem=%d us%s",g_recUpload,g_recHeap,g_periodUs,g_periodUs>0?"":" (modo leve)"); if(!g_reg) logf("registro por quadro desligado");
     if(GetPrivateProfileIntW(L"SH2Patch",L"DRED",0,p)) dredLiga();
@@ -417,7 +435,7 @@ static DWORD WINAPI initThread(void*){
     if(!fw.h||!GetModuleHandleW(L"D3D12Core.dll")){ logf("sem janela ou sem D3D12; instrumentacao desligada"); return 0; }
     g_hwnd=fw.h; g_mainTid=GetWindowThreadProcessId(fw.h,nullptr); logf("janela do jogo encontrada");
     if(!hookAll()) return 0;
-    g_base=b; g_exeOk=nt->FileHeader.TimeDateStamp==1737472969; CreateThread(nullptr,0,menuThread,nullptr,0,nullptr); if(g_reg) CreateThread(nullptr,0,keyThread,nullptr,0,nullptr); /* F9 e F10 so servem para medir */ CreateThread(nullptr,0,writerThread,nullptr,0,nullptr); HANDLE s=CreateThread(nullptr,0,samplerThread,nullptr,0,&g_samplerTid); if(s) SetThreadPriority(s,THREAD_PRIORITY_HIGHEST);
+    g_base=b; g_exeOk=nt->FileHeader.TimeDateStamp==1737472969; CreateThread(nullptr,0,menuThread,nullptr,0,nullptr); if(g_reg) CreateThread(nullptr,0,keyThread,nullptr,0,nullptr); /* F9 e F10 so servem para medir */ CreateThread(nullptr,0,writerThread,nullptr,0,nullptr); if(g_blasLim) CreateThread(nullptr,0,blasThread,nullptr,0,nullptr); HANDLE s=CreateThread(nullptr,0,samplerThread,nullptr,0,&g_samplerTid); if(s) SetThreadPriority(s,THREAD_PRIORITY_HIGHEST);
     return 0;
 }
 BOOL WINAPI DllMain(HINSTANCE h,DWORD r,void*){
