@@ -1,0 +1,51 @@
+# Notas técnicas e histórico
+
+Medições feitas em um único computador (Ryzen 7 9800X3D, RX 9070 XT, 1440p), quase sempre no mesmo trajeto. As capturas citadas não estão no repositório.
+
+Perfis (`instalar.ps1 -Perfil ...`, com o jogo fechado):
+
+| Perfil | O que faz |
+|---|---|
+| `diagnostico` | So a DLL que mede; nenhum ajuste no jogo |
+| `anti-stutter` | A DLL recicla blocos de upload e heaps de VRAM, e `r.RenderTargetPoolMin=2048` evita recriar texturas de sombra (cortou ~90% das criacoes, sem reduzir as travadas); troca a oclusao HZB (2) por consultas de hardware (0) durante a partida, com F10 para ligar e desligar (quadros >16 ms no mesmo trajeto: de 1,9-2,5/s para 0,8/s); com Raytracing=Off nas opcoes, `r.RayTracing=0` (efeito em jogo ainda nao medido) |
+| `aquecimento` | Compila a lista de pipelines com 75% dos nucleos na abertura (o jogo usa 20%) |
+| `completo` | Os dois |
+
+`desinstalar.ps1` remove tudo. O Engine.ini original fica em `Engine.ini.antes-do-sh2patch`.
+Logs: `SHProto\Binaries\Win64\sh2patch` na pasta do jogo. F9 durante o jogo poe um marcador. F10 liga (tres notas subindo) e desliga (uma nota grave e longa) o ajuste de oclusao.
+Comparar dois trechos da mesma captura: `python tools/comparar.py <pasta> <AAAAMMDD-HHMMSS> <a0> <a1> <b0> <b1>`.
+Analise da 0.6: `python tools/quadros.py <pasta sh2patch> <AAAAMMDD-HHMMSS> <t_ini> [t_fim]`. Cada quadro tem CPU por thread, GPU, disco e memoria; `samples-*.bin` tem as pilhas a cada 1 ms.
+Valores em uso com o jogo aberto: `tools/ler_cvars.ps1`.
+
+O jogo regrava o Engine.ini ao fechar e apaga comentarios. O instalador remove as nossas chaves pelo nome, nao por marcador.
+
+A DLL nao intercepta `Present`: o overlay da Steam faz o mesmo e os dois entram em recursao (estouro de pilha).
+
+Historico: o limite de triangulos de ray tracing (0.1) foi retirado dos perfis, mas um erro do instalador o deixou ativo
+no Engine.ini em todas as sessoes de jogo de 27/12 ate a 0.5, inclusive na de `diagnostico`. Portanto essas sessoes
+nao servem para comparar perfis nem para descartar o ray tracing como causa.
+
+0.6.1: corrige o crash ao fechar o jogo causado pela coleta de pilhas da 0.6 (leitura de modulo ja descarregado). O aplicativo de teste nao reproduz esse crash.
+
+0.7: ajuste de oclusao com F10. `-AlternarSeg N` alterna sozinho a cada N segundos; `python tools/ab.py <pasta> <AAAAMMDD-HHMMSS> <t_ini> [t_fim]` compara os dois modos.
+O limite do cache de sombras (0.6.1) nao mudou nada na captura de 184846 e foi retirado.
+
+0.8: F10 lido a cada 10 ms, sons novos. Quem ligar o Raytracing nas opcoes do jogo precisa rodar o instalador de novo. `tools/picos.py` detalha os picos de carregamento.
+
+0.9: `OclusaoQuadros=2`. O exe calcula os quadros de folga das consultas de oclusao com o numero de grupos de placas (1), e a renderizacao espera a GPU a cada quadro. A DLL troca os 5 pontos dessa conta na memoria (nunca no arquivo, e so se os bytes forem os esperados). F10 agora alterna so esse ajuste; o r.HZBOcclusion=0 fica sempre ligado. Custo: objetos podem aparecer um quadro mais tarde e a latencia sobe um pouco. Coluna `ocl_quadros` no CSV; `tools/resumo.py` separa por modo.
+
+0.9.1: `-Leve` no instalador (`AmostragemUs=0`) desliga a amostragem de pilhas, que interrompe 4 threads mil vezes por segundo; os tempos por quadro continuam. Para diagnosticar, instale sem `-Leve`. Medido na 0.9 (mesmos trechos, F10): quadros >16 ms 1,16 -> 0,62/s e 1,40 -> 0,70/s; saltos >5 ms 2,96 -> 1,06/s e 3,60 -> 1,20/s; a GPU termina o quadro 4-5 ms mais tarde. `tools/pesados.py` mostra o que uma thread executa nos quadros pesados.
+
+0.10: `-RayTracing` no instalador libera o ray tracing (nao grava `r.RayTracing=0`) e liga `LimiteBLAS=100000`, em teste, que o F10 passa a alternar. Sem `-RayTracing`, F10 alterna a folga da oclusao.
+
+Medido com ray tracing (0.10): o limite de geometria reduz os saltos >5 ms (2,33 -> 0,75/s em trechos parecidos, uma volta de cada) sem mudar a media nem os quadros >16 ms. As piores paradas da primeira volta coincidem com a compilacao de pipelines de ray tracing (colunas `rtpso_*`).
+
+Instalador unico: `-Perfil completo -Leve` deixa o ray tracing liberado e a opcao do jogo decide ao vivo. `r.RayTracing=0` so com `-SemRayTracing`. Em quatro trechos parecidos sem ray tracing (190041 liberado x 191028 bloqueado), media, p99 e quadros >16 ms ficaram praticamente iguais. O `LimiteBLAS` vale nos dois casos.
+
+0.11: colunas `tela_n`, `tela_v` e `tela_ms` (GetFrameStatistics): ultimo Present que chegou ao monitor, contagem de atualizacoes da tela e instante. Servem para medir a cadencia na tela, inclusive no modo leve. O log da sessao anterior fica em `sh2patch-anterior.log`.
+
+0.12: blocos reciclados que a engine tirou da placa (Evict) voltam com MakeResident; DRED ligado por padrao (`-SemDred` desliga) grava no log o que a GPU executava se ela travar. Evidencias do crash de 27/12 em `crashes/20261227-2350`.
+
+0.13: `tools/tela.py DIR TAG` lista quando a imagem fica presa na tela com o jogo em dia. Configuracao recomendada: **VSync desligado no jogo e taxa variavel (FreeSync) ligada**. Com VSync ligado e sem ray tracing a imagem ficava presa ~10 ms cerca de 3 vezes por volta (211134, 212752); com VSync desligado, nenhuma vez (234745), sem perda de FPS. A causa interna nao foi provada.
+
+0.14: instalador único em `instalador/`. Chave `Registro=0` no `sh2patch.ini`: grava só o `sh2patch.log`, sem os CSV por quadro (padrão do instalador; `instalar.ps1` continua gravando).

@@ -1,0 +1,12 @@
+build/
+dist/
+backup/
+crashes/
+test/out/
+fsr4/
+*.sav
+*.dmp
+*.csv
+*.bin
+__pycache__/
+.claude/

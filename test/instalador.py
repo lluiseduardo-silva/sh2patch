@@ -1,0 +1,31 @@
+# Testa o instalador em uma copia falsa do jogo. Uso: python test/instalador.py "PASTA DO JOGO REAL" (so le o exe, para copiar)
+import subprocess,sys,shutil,tempfile
+from pathlib import Path
+R=Path(__file__).resolve().parent.parent;X=R/'dist/SH2Patch-Instalador.exe'
+T=Path(tempfile.mkdtemp(prefix='sh2 instalação '));J=T/'SILENT HILL 2';B=J/'SHProto/Binaries/Win64';B.mkdir(parents=True);C=T/'Config/Windows'
+n='SHProto-Win64-Shipping.exe';shutil.copy(Path(sys.argv[1])/'SHProto/Binaries/Win64'/n,B/n)
+run=lambda *a:subprocess.run([str(X),*a,'/jogo',str(J),'/config',str(C)],capture_output=True)
+ok=True
+def ver(nome,c):
+    global ok;ok&=bool(c);print('ok  ' if c else 'FALHOU',nome)
+ini=C/'Engine.ini';D=B/'version.dll'
+O=b'[Core.System]\r\nPaths=../a\r\nPaths=../b\r\n\r\n[SystemSettings]\r\nr.RayTracing=0\r\nr.Meu=3\r\n'
+def norm(b):return [l for l in b.decode('utf-8').replace('\r','').split('\n') if l.strip()]
+ver('desinstalar sem instalacao recusa',run('/desinstalar').returncode==1)
+r=run('/instalar');ver('instala sem Engine.ini',r.returncode==0 and D.read_bytes()==(R/'build/version.dll').read_bytes() and b'r.RenderTargetPoolMin=2048' in ini.read_bytes())
+ver('registro desligado por padrao',b'Registro=0' in (B/'sh2patch/sh2patch.ini').read_bytes())
+ver('desinstala e limpa',run('/desinstalar').returncode==0 and not D.exists() and not (B/'sh2patch').exists() and norm(ini.read_bytes())==[])
+ini.write_bytes(O)
+ver('instala com ajustes do usuario',run('/instalar','/registro').returncode==0 and b'Registro=1' in (B/'sh2patch/sh2patch.ini').read_bytes() and all(l in norm(ini.read_bytes()) for l in norm(O)))
+a=ini.read_bytes();run('/instalar');ver('reinstalar nao duplica',ini.read_bytes()==a)
+ini.write_bytes(b'\r\n'.join(l for l in a.split(b'\r\n') if not l.startswith(b';')))
+(B/'sh2patch/frames-x.csv').write_text('x')
+ver('desinstala apos o jogo apagar comentarios',run('/desinstalar').returncode==0 and norm(ini.read_bytes())==norm(O) and (B/'sh2patch/frames-x.csv').exists())
+(C/'Engine.ini.antes-do-sh2patch').unlink();u='\ufeff'.encode('utf-16-le')+O.decode().replace('../a','../ação').encode('utf-16-le');ini.write_bytes(u)
+run('/instalar');v=ini.read_bytes();run('/desinstalar');ver('Engine.ini em UTF-16',v[:2]==b'\xff\xfe' and 'r.RenderTargetPoolMin=2048' in v.decode('utf-16') and '../ação' in v.decode('utf-16') and norm(ini.read_bytes().decode('utf-16').encode())==norm(u.decode('utf-16').encode()))
+D.write_bytes(b'outro');a=ini.read_bytes();ver('nao toca na version.dll de outro mod',run('/instalar').returncode==1 and D.read_bytes()==b'outro' and ini.read_bytes()==a);D.unlink()
+ini.chmod(0o444);r=run('/instalar');ver('Engine.ini somente leitura: desfaz',r.returncode==1 and not D.exists() and not (B/'sh2patch/instalado.txt').exists());ini.chmod(0o666)
+with open(B/n,'ab') as f:f.write(b'x')
+ver('recusa outra versao do jogo',run('/instalar').returncode==1 and not D.exists())
+ver('nao sobra temporario',not list(T.rglob('*.sh2tmp')))
+shutil.rmtree(T);print('TUDO OK' if ok else 'HA FALHAS');sys.exit(not ok)

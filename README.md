@@ -1,0 +1,46 @@
+# SH2Patch
+
+Patch de fã para reduzir as travadas do remake de SILENT HILL 2 (2024) no PC. Sem vínculo com a Konami ou a Bloober Team. Não inclui nenhum arquivo do jogo.
+
+## Requisitos
+
+- Versão da Steam, build 17080069. O instalador recusa qualquer outra versão.
+- Windows 10 ou 11 e placa de vídeo com DirectX 12. Só foi testado em uma máquina, com Windows 11 e uma RX 9070 XT.
+
+## Instalar
+
+1. Feche o jogo e abra `SH2Patch-Instalador.exe`. Ele encontra o jogo pela Steam ou pede a pasta.
+2. Clique em **Instalar**.
+3. Nas opções do jogo, desligue o VSync. Se o monitor tiver FreeSync ou G-Sync, deixe-o ligado.
+
+O instalador não tem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen.
+Para remover, abra o instalador de novo e clique em **Desinstalar**.
+
+## O que ele faz
+
+- Reaproveita blocos de memória de vídeo que o jogo cria e destrói durante a travessia.
+- Troca o método de oclusão que fazia a renderização esperar a placa de vídeo a cada quadro.
+- Limita a geometria de ray tracing montada em um mesmo quadro. O ray tracing continua sendo ligado e desligado nas opções do jogo.
+- Compila a lista de shaders do próprio jogo mais rápido, na abertura. A lista não cobre todos os shaders do jogo.
+
+O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e a pasta `sh2patch` em `SHProto\Binaries\Win64`, e algumas chaves no `Engine.ini`. O original fica guardado em `Engine.ini.antes-do-sh2patch`.
+
+## Problemas conhecidos
+
+- Houve um travamento do driver de vídeo ao voltar ao menu com o ray tracing ligado. A causa não foi descoberta, e o patch não está descartado. Salve antes de voltar ao menu.
+- Restam travadas pequenas, de 15 a 23 ms, em alguns pontos fixos.
+- Se outro mod já usa `version.dll`, o instalador não continua.
+
+## Teclas
+
+F10 liga e desliga um dos ajustes, para comparação. F9 põe um marcador no registro, quando o registro detalhado está ligado no instalador.
+
+## Compilar
+
+Precisa do Visual Studio 2022 Build Tools com C++. Rode `build.cmd`: a DLL sai em `build` e o instalador em `dist`.
+
+- `python test/instalador.py "PASTA DO JOGO"` testa o instalador em uma cópia temporária.
+- `cd test && run.cmd 1 512` testa a DLL em um programa próprio.
+- `instalar.ps1` e `desinstalar.ps1` servem para desenvolvimento, com os perfis de medição.
+
+As medições e o histórico estão em [docs/NOTAS.md](docs/NOTAS.md).
