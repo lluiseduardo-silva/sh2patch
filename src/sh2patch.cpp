@@ -393,6 +393,7 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS* e){
 
 struct FindWin{ HWND h; };
 static BOOL CALLBACK ew(HWND h,LPARAM l){ DWORD p; GetWindowThreadProcessId(h,&p); wchar_t c[64]; if(p==GetCurrentProcessId()&&IsWindowVisible(h)&&GetClassNameW(h,c,64)&&!wcscmp(c,L"UnrealWindow")){ ((FindWin*)l)->h=h; return FALSE;} return TRUE; }
+#include "mapa.inl"
 static DWORD WINAPI initThread(void*){
     LARGE_INTEGER q; QueryPerformanceFrequency(&q); g_qpf=(double)q.QuadPart; g_t0=qpc(); { uint64_t c0=__rdtsc(); int64_t q0=qpc(); Sleep(50); g_tscMs=(double)(__rdtsc()-c0)/ms(qpc()-q0); }
     GetModuleFileNameW(g_self,g_dir,MAX_PATH); *wcsrchr(g_dir,L'\\')=0; wcscat_s(g_dir,L"\\sh2patch"); CreateDirectoryW(g_dir,nullptr);
@@ -405,6 +406,7 @@ static DWORD WINAPI initThread(void*){
     if(nt->FileHeader.TimeDateStamp==1737472969){ g_hzb=(volatile LONG*)(b+0x8220704); g_hzbNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoHZB",-1,p); g_altSeg=GetPrivateProfileIntW(L"SH2Patch",L"AlternarSeg",0,p);
         g_oclNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoQuadros",0,p); if(g_oclNovo>=2&&g_oclNovo<=3&&g_hzbNovo==0&&oclInstala(b)){ oclEscreve(g_oclNovo); logf("oclusao: %ld quadros de folga",*g_oclN); }
         g_blasNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"LimiteBLAS",0,p); if(g_blasNovo>0){ g_blasLim=(volatile LONG*)(b+0x7E28824); g_blasJogo=*g_blasLim; if(g_blasJogo!=-1){ logf("ray tracing: limite inesperado %d, nao aplicado",g_blasJogo); g_blasLim=nullptr; } else { blasAplica(true); logf("ray tracing: no maximo %d triangulos de geometria por quadro",g_blasNovo); } } }
+    if(nt->FileHeader.TimeDateStamp==1737472969) mapaInstala(b,(int)GetPrivateProfileIntW(L"SH2Patch",L"AquecerRT",1,p));
     logf("ReciclarUpload=%d ReciclarHeaps=%d, amostragem=%d us%s",g_recUpload,g_recHeap,g_periodUs,g_periodUs>0?"":" (modo leve)"); if(!g_reg) logf("registro por quadro desligado");
     if(GetPrivateProfileIntW(L"SH2Patch",L"DRED",0,p)) dredLiga();
     AddVectoredExceptionHandler(0,veh);

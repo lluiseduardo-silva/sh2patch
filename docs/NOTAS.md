@@ -49,3 +49,10 @@ Instalador unico: `-Perfil completo -Leve` deixa o ray tracing liberado e a opca
 0.13: `tools/tela.py DIR TAG` lista quando a imagem fica presa na tela com o jogo em dia. Configuracao recomendada: **VSync desligado no jogo e taxa variavel (FreeSync) ligada**. Com VSync ligado e sem ray tracing a imagem ficava presa ~10 ms cerca de 3 vezes por volta (211134, 212752); com VSync desligado, nenhuma vez (234745), sem perda de FPS. A causa interna nao foi provada.
 
 0.14: instalador único em `instalador/`. Chave `Registro=0` no `sh2patch.ini`: grava só o `sh2patch.log`, sem os CSV por quadro (padrão do instalador; `instalar.ps1` continua gravando).
+
+## Mapa de shaders (branch mapa-shaders)
+
+- Lista do jogo: `SHProto/Content/PipelineCaches/Windows/SHProto_PCD3D_SM6.recorded.upipelinecache`, versao 25, 13.174 entradas (1.827 compute, 10.022 graficos, 1.325 ray tracing). O arquivo do usuario, em `Saved`, tem o mesmo formato e so e gravado ao fechar o jogo.
+- Toda pipeline desenhada que nao esta na lista passa por CacheGraphicsPSO (0x3FA06E0), CacheComputePSO (0x3FA0320) ou CacheRayTracingPSO (0x3FA0AD0). As ~900 criadas ao carregar uma partida sao, pelo codigo, pre-compilacoes por componente (r.PSOPrecaching=1), que so entram no arquivo se forem usadas.
+- Precompile (0x406B290) trata os tipos 1 e 0 e ignora o 2 (ray tracing). `src/mapa.inl` desvia a chamada em 0x40701FD e pede uma pipeline parcial por shader a GetAndOrCreateRayTracingPipelineState (0x3FAD100).
+- Cerca de 30 pipelines por partida sao criadas na thread de renderizacao e nunca entram no arquivo; na primeira vez somaram 1,35 s. Origem nao confirmada (suspeita: FSR).

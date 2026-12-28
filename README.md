@@ -26,6 +26,8 @@ O patch não muda o FSR. Em placas compatíveis, o driver da AMD troca o FSR 3.1
 - Troca o método de oclusão que fazia a renderização esperar a placa de vídeo a cada quadro.
 - Limita a geometria de ray tracing montada em um mesmo quadro. O ray tracing continua sendo ligado e desligado nas opções do jogo.
 - Compila a lista de shaders do próprio jogo mais rápido, na abertura. A lista não cobre todos os shaders do jogo.
+- Grava as combinações de shaders que aparecem durante o jogo e faltam na lista, para compilá-las na próxima abertura, e já traz um mapa com as que encontramos ([mapa](mapa/mapa.upipelinecache)).
+- **Experimental, ainda não testado no jogo:** com a opção Raytracing ligada, compila na abertura os shaders de ray tracing da lista, que o jogo ignora.
 
 O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e a pasta `sh2patch` em `SHProto\Binaries\Win64`, e algumas chaves no `Engine.ini`. O original fica guardado em `Engine.ini.antes-do-sh2patch`.
 
@@ -38,6 +40,10 @@ O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e
 ## Teclas
 
 F10 liga e desliga um dos ajustes, para comparação. F9 põe um marcador no registro, quando o registro detalhado está ligado no instalador.
+
+## Contribuir com o mapa de shaders
+
+Depois de jogar com o patch e fechar o jogo normalmente, as combinações novas ficam em `%LOCALAPPDATA%\SilentHill2\Saved\SHProto_PCD3D_SM6.upipelinecache`. Para juntá-las ao mapa: `python tools/mapa.py juntar mapa/mapa.upipelinecache mapa/mapa.upipelinecache ARQUIVO`. O mapa só tem identificadores de shaders e o estado de cada combinação, sem código do jogo nem dados pessoais.
 
 ## Compilar
 

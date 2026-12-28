@@ -9,6 +9,7 @@
 #include <bcrypt.h>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <regex>
 #include <set>
 #include <string>
@@ -79,12 +80,14 @@ static void ajustarEngine(const fs::path& dir,bool instalar){
     if(instalar){ if(!novo.empty()) novo+="\r\n"; novo+=string(INI_A)+"\r\n[SystemSettings]\r\n"; for(auto& l:nossas) novo+=l+"\r\n"; novo+=string(INI_Z)+"\r\n"; }
     if(novo!=velho) gravar(ini,cod(novo,utf16(bruto))); }
 
+#include "mapa.inl"
 // ---------- acoes ----------
 static string iniPatch(bool registro){ return string("[SH2Patch]\r\n")
     +"; Reaproveita blocos de memoria em vez de criar e destruir durante a travessia\r\nReciclarUpload=1\r\nReciclarHeaps=1\r\n"
     +"; Oclusao: 0 = consultas de hardware. O modo 2 (HZB), usado pelo jogo, para a thread de renderizacao\r\nOclusaoHZB=0\r\n"
     +"; Quadros de folga das consultas de oclusao (1 = jogo original, espera a placa a cada quadro)\r\nOclusaoQuadros=2\r\n"
     +"; Triangulos de geometria de ray tracing montados por quadro (0 = sem limite, como no jogo)\r\nLimiteBLAS=100000\r\n"
+    +"; Compila na abertura os shaders de ray tracing da lista do jogo (0 = nao, 1 = se a opcao Raytracing estiver ligada, 2 = sempre)\r\nAquecerRT=1\r\n"
     +"; Registro detalhado de cada quadro (cerca de 150 MB por hora de jogo) e diagnostico de travamento da placa de video\r\nRegistro="+(registro?"1":"0")+"\r\nDRED="+(registro?"1":"0")+"\r\nAmostragemUs=0\r\nAlternarSeg=0\r\n"; }
 static void conferirFechado(){ if(jogoAberto()) falha(L"O jogo está aberto. Feche o SILENT HILL 2 e tente de novo."); }
 static void instalar(const fs::path& jogo,const fs::path& conf,bool registro){
@@ -95,12 +98,12 @@ static void instalar(const fs::path& jogo,const fs::path& conf,bool registro){
     string antiga=tinhaDll?ler(dll):"";
     fs::create_directories(pasta,e); if(!fs::is_directory(pasta,e)) falha(L"Sem permissão para gravar na pasta do jogo:\n"+b.wstring());
     gravar(pasta/L"sh2patch.ini",iniPatch(registro)); gravar(dll,recurso(101));
-    try{ gravar(marca,"SH2Patch 0.14\r\n"); ajustarEngine(conf,true); }
+    try{ gravar(marca,"SH2Patch 0.14\r\n"); ajustarEngine(conf,true); ajustarMapa(conf,true); }
     catch(...){ if(tinhaDll) gravar(dll,antiga); else{ DeleteFileW(dll.c_str()); DeleteFileW(marca.c_str()); } throw; } }
 static void desinstalar(const fs::path& jogo,const fs::path& conf){
     conferirFechado(); fs::path b=bin(jogo),pasta=b/L"sh2patch",marca=pasta/L"instalado.txt"; std::error_code e;
     if(!fs::exists(marca,e)) falha(L"O SH2Patch não está instalado nesta pasta. Nada foi alterado.");
-    ajustarEngine(conf,false);
+    ajustarEngine(conf,false); ajustarMapa(conf,false);
     if(fs::exists(b/L"version.dll",e)&&!DeleteFileW((b/L"version.dll").c_str())) falha(L"Não consegui remover a version.dll da pasta do jogo.");
     DeleteFileW((pasta/L"sh2patch.ini").c_str()); DeleteFileW(marca.c_str()); RemoveDirectoryW(pasta.c_str()); } // so apaga a pasta se nao houver registros
 

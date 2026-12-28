@@ -25,6 +25,12 @@ ver('desinstala apos o jogo apagar comentarios',run('/desinstalar').returncode==
 run('/instalar');v=ini.read_bytes();run('/desinstalar');ver('Engine.ini em UTF-16',v[:2]==b'\xff\xfe' and 'r.RenderTargetPoolMin=2048' in v.decode('utf-16') and '../ação' in v.decode('utf-16') and norm(ini.read_bytes().decode('utf-16').encode())==norm(u.decode('utf-16').encode()))
 D.write_bytes(b'outro');a=ini.read_bytes();ver('nao toca na version.dll de outro mod',run('/instalar').returncode==1 and D.read_bytes()==b'outro' and ini.read_bytes()==a);D.unlink()
 ini.chmod(0o444);r=run('/instalar');ver('Engine.ini somente leitura: desfaz',r.returncode==1 and not D.exists() and not (B/'sh2patch/instalado.txt').exists());ini.chmod(0o666)
+sys.path.insert(0,str(R/'tools'));import mapa
+P=T/'SHProto_PCD3D_SM6.upipelinecache';M=mapa.ler(R/'mapa/mapa.upipelinecache');P.unlink(missing_ok=True)
+run('/instalar');ver('mapa: cria',mapa.ler(P)==M);run('/desinstalar');ver('mapa: desinstalar apaga',not P.exists())
+k=sorted(M);U={k[0]:M[k[0]],7:M[k[1]]};mapa.gravar(str(P),U);run('/instalar');ver('mapa: junta com o do usuario',mapa.ler(P)=={**M,**U})
+run('/desinstalar');ver('mapa: mantem o que o usuario descobriu',set(mapa.ler(P))=={7})
+P.write_bytes(b'lixo');r=run('/instalar');ver('mapa: arquivo desconhecido fica como esta',r.returncode==0 and P.read_bytes()==b'lixo');run('/desinstalar')
 with open(B/n,'ab') as f:f.write(b'x')
 ver('recusa outra versao do jogo',run('/instalar').returncode==1 and not D.exists())
 ver('nao sobra temporario',not list(T.rglob('*.sh2tmp')))
