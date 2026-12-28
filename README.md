@@ -67,14 +67,14 @@ O patch não muda o FSR. Em placas compatíveis, o driver da AMD troca o FSR 3.1
 - Limita a geometria de ray tracing montada em um mesmo quadro. O ray tracing continua sendo ligado e desligado nas opções do jogo.
 - Compila a lista de shaders do próprio jogo mais rápido, na abertura. A lista não cobre todos os shaders do jogo.
 - Grava as combinações de shaders que aparecem durante o jogo e faltam na lista, para compilá-las na próxima abertura, e já traz um mapa com as que encontramos ([mapa](mapa/mapa.upipelinecache)).
-- **Experimental:** com a opção Raytracing ligada, compila na abertura os shaders de ray tracing da lista, que o jogo ignora. Em um PC, os compilados nos 40 s depois de carregar a partida caíram de 382 para 6. A primeira abertura usa cerca de 1 GB a mais de memória RAM. Os que não estão na lista ainda são compilados durante o jogo. `AquecerRT=0`, no `sh2patch.ini`, desliga.
+- **Experimental:** com a opção Raytracing ligada, compila na abertura os shaders de ray tracing da lista, que o jogo ignora. Em um PC, as compilações de ray tracing nos 40 s depois de carregar a partida caíram de 382 para 6. A primeira abertura usa cerca de 1 GB a mais de memória RAM. Durante o jogo, o conjunto de shaders da cena ainda é remontado quando aparecem materiais novos. `AquecerRT=0`, no `sh2patch.ini`, desliga.
 
 O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e a pasta `sh2patch` em `SHProto\Binaries\Win64`, e algumas chaves no `Engine.ini`. O original fica guardado em `Engine.ini.antes-do-sh2patch`.
 
 ## Problemas conhecidos
 
 - Houve um travamento do driver de vídeo ao voltar ao menu com o ray tracing ligado. A causa não foi descoberta, e o patch não está descartado. Salve antes de voltar ao menu.
-- A primeira visita a cada área ainda pode travar enquanto o jogo compila shaders. Com ray tracing, 176 ainda foram compilados ao longo de uma partida de 12 minutos, em segundo plano.
+- A primeira visita a cada área ainda pode travar enquanto o jogo compila shaders. Com ray tracing, houve ainda 176 compilações ao longo de uma partida de 12 minutos, em segundo plano. Tudo indica que são o jogo remontando o conjunto de shaders da cena, e não shaders que faltaram na lista.
 - Restam travadas pequenas, de 15 a 23 ms, em pontos fixos.
 - Se outro mod já usa `version.dll`, o instalador não continua.
 
