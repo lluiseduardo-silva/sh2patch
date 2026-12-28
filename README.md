@@ -46,6 +46,8 @@ F8 abre um menu por cima do jogo. As setas escolhem e mudam, Del volta uma linha
 - O menu é uma janela separada: não altera a imagem nem o DirectX do jogo.
 - A preparação de shaders na abertura (`Engine.ini`) não está no menu, porque só age ao iniciar.
 
+Em um primeiro teste no jogo, a luz indireta (Lumen) foi o ajuste de efeito mais visível. A distância de visão e o detalhe do terreno quase não mudaram a imagem. O ganho de FPS de cada ajuste ainda não foi medido.
+
 A tecla pode ser trocada em `TeclaMenu`, no `sh2patch.ini`.
 
 ## Teclas
