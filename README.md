@@ -92,7 +92,7 @@ As medições e o histórico estão em [docs/NOTAS.md](docs/NOTAS.md).
 | SecureAge | `Malicious` |
 | Trapmine | `Suspicious.low.ml.score` |
 
-Acreditamos que sejam falsos positivos, mas isso ainda não foi confirmado pelos fabricantes. O patch carrega uma DLL sem assinatura dentro do jogo e altera código na memória, o que se parece com o comportamento de alguns vírus. Ele não acessa a internet.
+Acreditamos que sejam falsos positivos, mas isso ainda não foi confirmado pelos fabricantes. O instalador da 0.1.0-alpha foi enviado à Microsoft para análise, e o andamento está em [docs/ANTIVIRUS.md](docs/ANTIVIRUS.md). O patch carrega uma DLL sem assinatura dentro do jogo e altera código na memória, o que se parece com o comportamento de alguns vírus. Ele não acessa a internet.
 
 Não desligue o antivírus por causa do patch. Se ele for bloqueado e você não quiser confiar no arquivo pronto, leia o código e compile o seu. Para conferir um arquivo baixado, compare o SHA-256 com o `SHA256SUMS.txt` da página da versão.
 
