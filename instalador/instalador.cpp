@@ -99,7 +99,7 @@ static void instalar(const fs::path& jogo,const fs::path& conf,bool registro){
     string antiga=tinhaDll?ler(dll):"";
     fs::create_directories(pasta,e); if(!fs::is_directory(pasta,e)) falha(L"Sem permissão para gravar na pasta do jogo:\n"+b.wstring());
     gravar(pasta/L"sh2patch.ini",iniPatch(registro)); gravar(dll,recurso(101));
-    try{ gravar(marca,"SH2Patch 0.2.1-alpha\r\n"); ajustarEngine(conf,true); ajustarMapa(conf,true); }
+    try{ gravar(marca,"SH2Patch 0.2.2-alpha\r\n"); ajustarEngine(conf,true); ajustarMapa(conf,true); }
     catch(...){ if(tinhaDll) gravar(dll,antiga); else{ DeleteFileW(dll.c_str()); DeleteFileW(marca.c_str()); } throw; } }
 static void desinstalar(const fs::path& jogo,const fs::path& conf){
     conferirFechado(); fs::path b=bin(jogo),pasta=b/L"sh2patch",marca=pasta/L"instalado.txt"; std::error_code e;
@@ -110,7 +110,7 @@ static void desinstalar(const fs::path& jogo,const fs::path& conf){
 
 // ---------- janela ----------
 static int dialogo(HWND w,const wchar_t* icone,const wstring& t,const wstring& c,const vector<TASKDIALOG_BUTTON>& b={},const wchar_t* caixa=nullptr,BOOL* marcada=nullptr,const wchar_t* rodape=nullptr){
-    TASKDIALOGCONFIG d={sizeof d}; d.hwndParent=w; d.dwFlags=TDF_ALLOW_DIALOG_CANCELLATION|(b.empty()?0:TDF_USE_COMMAND_LINKS); d.pszWindowTitle=L"SH2Patch 0.2.1-alpha"; d.pszMainIcon=icone; d.pszMainInstruction=t.c_str(); d.pszContent=c.c_str();
+    TASKDIALOGCONFIG d={sizeof d}; d.hwndParent=w; d.dwFlags=TDF_ALLOW_DIALOG_CANCELLATION|(b.empty()?0:TDF_USE_COMMAND_LINKS); d.pszWindowTitle=L"SH2Patch 0.2.2-alpha"; d.pszMainIcon=icone; d.pszMainInstruction=t.c_str(); d.pszContent=c.c_str();
     d.pButtons=b.data(); d.cButtons=(UINT)b.size(); d.dwCommonButtons=TDCBF_CLOSE_BUTTON; d.pszVerificationText=caixa; d.pszFooter=rodape; int r=0; if(FAILED(TaskDialogIndirect(&d,&r,nullptr,marcada))) return 0; return r; }
 static int janela(fs::path jogo,const fs::path& conf){
     for(;;){ std::error_code e; bool ha=!jogo.empty(), inst=ha&&fs::exists(bin(jogo)/L"sh2patch"/L"instalado.txt",e); BOOL regs=FALSE;

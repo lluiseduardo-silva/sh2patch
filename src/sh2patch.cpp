@@ -99,11 +99,13 @@ static float g_ema=16.f; static std::atomic<float> g_thr{40.f};
 static volatile LONG* g_blasFila; static int blasPend(){ LONG n=g_blasFila[0]-g_blasFila[11]; return n>0&&n<1000000?(int)n:0; }
 // Solta o limite quando o jogo fica 150 ms sem apresentar quadro (carregamento) ou a fila passa de 200 pedidos. Nos registros, andando
 // pela cidade a fila simulada chegou a 173; nos carregamentos, de 257 a 454, ate 13 s depois da parada. Volta depois de 15 s calmos.
+// Muita geometria montada em 100 ms so adia essa volta: na 0.2.1 ela tambem soltava o limite, e andando pela rua isso acontecia bem no
+// quadro da rajada, que entao era montada de uma vez (travada nova 16 s depois da primeira cena, em 6 de 12 voltas).
 static DWORD WINAPI blasThread(void*){
     const int FILA=200; const double PARADA=150, CALMA=15000; int64_t agito=qpc(), jan=agito; uint32_t t0=g_blasTot; int pico=0;
     for(;;){ Sleep(5); if(g_fim) return 0; int64_t now=qpc(), lp=g_lastPresent; int n=blasPend(); double par=lp&&now>lp?ms(now-lp):0; if(n>pico) pico=n;
         uint32_t t=g_blasTot, d=t-t0; if(ms(now-jan)>=100){ jan=now; t0=t; }
-        bool a=!lp||par>PARADA||n>FILA||d>(uint32_t)FILA; if(a) agito=now;
+        bool a=!lp||par>PARADA||n>FILA; if(a||d>(uint32_t)FILA) agito=now;
         if(a&&!g_blasSolto){ g_blasSolto=true; blasEscreve(); logf("ray tracing: limite solto (fila %d, pico %d, %.0f ms sem quadro)",n,pico,par); pico=0; }
         else if(g_blasSolto&&ms(now-agito)>CALMA){ g_blasSolto=false; blasEscreve(); logf("ray tracing: limite aplicado (fila %d)",n); pico=0; }
     }
