@@ -2,7 +2,7 @@
 
 Patch de fã para reduzir as travadas do remake de SILENT HILL 2 (2024) no PC. Sem vínculo com a Konami ou a Bloober Team. Não inclui nenhum arquivo do jogo.
 
-> **Versão de testes (0.1.0-alpha).** Só foi testada em um computador: Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória, Windows 11, 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
+> **Versão de testes (0.2.0-alpha).** Só foi testada em um computador: Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória, Windows 11, 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
 
 ## O que muda
 
