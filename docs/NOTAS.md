@@ -77,3 +77,11 @@ Teste (`src/cubo.inl`, `JuntarCubo=1`): so o primeiro pedaco de cada textura esp
 Na mesma compilacao, a fila acima de 200 so solta o limite com mais de 20 ms sem quadro (ou acima de 350): 0 solturas andando na rua em 10 voltas, com a fila em ate 213.
 
 Cena: roda a 30 quadros por segundo (mediana de 33,3 ms), no original tambem, e tem um quadro de ~50 ms no original e ~40 com o patch perto do comeco e do fim. As contas de travadas excluem a cena e meio segundo de cada lado.
+
+## Sessao jogada com a 0.2.2-teste3 (28/12, 14h53 a 15h08, registro detalhado, uma sessao so)
+
+Sem queda. Rua (55 a 628 s): 11 travadas em 573 s. Em 7 delas ha criacao de textura de cubo na thread de render: o que sobra e a espera da primeira trava da textura (0x3FCB100, por 0x3FC0010), de 4 a 7 amostras de 1 ms nas cinco detalhadas da rua. As outras: 76,4 s sem analise; 198,0 s leitura de disco e envio de paginas do Lumen; 279,6 s thread do jogo (0x4AD7540); 585,5 s criacao de buffers de indice (0x4EAD2C0), que tambem espera em trava.
+Hospital depois da chegada (672 a 850 s): 10 momentos de travada em 178 s, pior quadro 26,1 ms; 4 tem textura de cubo, as de 743 e 804 s junto com trabalho do Nanite (0x3360F00). Em 777,8 e 779,6 s, liberacao de memoria e disputa de trava do alocador.
+Chegada ao hospital (665,9 s): 124 ms com 3 montagens de pipeline de ray tracing (319 ms somados entre threads).
+Dois quadros de ~70 ms (630,7 e 851,6 s), poucos segundos antes de sair para o menu e de fechar: no primeiro a thread do jogo esta na UMG; provavel abertura do menu de pausa.
+Proximo passo a tentar: tirar tambem a espera da primeira trava da textura de cubo.
