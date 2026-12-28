@@ -37,6 +37,19 @@ O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e
 - Restam travadas pequenas, de 15 a 23 ms, em alguns pontos fixos.
 - Se outro mod já usa `version.dll`, o instalador não continua.
 
+## Menu avançado
+
+F8 abre um menu por cima do jogo. As setas escolhem e mudam, Del volta uma linha ao padrão e F8 ou Esc fecha. O jogo não pausa.
+
+- Sem mexer no menu, o patch se comporta como antes. O que foi mudado aparece em amarelo.
+- Quase tudo muda na hora. O detalhe do terreno só vale nas áreas carregadas depois, e o registro detalhado exige reiniciar o jogo.
+- As mudanças se perdem ao fechar o jogo, a menos que você escolha "Salvar". Elas ficam em `sh2patch\menu.ini`; apague o arquivo para desfazer.
+- Se o jogo fechar de repente nos 2 minutos após aplicar ajustes salvos, a abertura seguinte os ignora.
+- O menu é uma janela separada: não altera a imagem nem o DirectX do jogo.
+- A preparação de shaders na abertura (`Engine.ini`) não está no menu, porque só age ao iniciar.
+
+A tecla pode ser trocada em `TeclaMenu`, no `sh2patch.ini`.
+
 ## Teclas
 
 F10 liga e desliga um dos ajustes, para comparação. F9 põe um marcador no registro, quando o registro detalhado está ligado no instalador.
@@ -51,6 +64,7 @@ Precisa do Visual Studio 2022 Build Tools com C++. Rode `build.cmd`: a DLL sai e
 
 - `python test/instalador.py "PASTA DO JOGO"` testa o instalador em uma cópia temporária.
 - `cd test && run.cmd 1 512` testa a DLL em um programa próprio.
+- `test\menu.cmd` testa o menu, sem o jogo.
 - `instalar.ps1` e `desinstalar.ps1` servem para desenvolvimento, com os perfis de medição.
 
 As medições e o histórico estão em [docs/NOTAS.md](docs/NOTAS.md).

@@ -14,6 +14,7 @@ def norm(b):return [l for l in b.decode('utf-8').replace('\r','').split('\n') if
 ver('desinstalar sem instalacao recusa',run('/desinstalar').returncode==1)
 r=run('/instalar');ver('instala sem Engine.ini',r.returncode==0 and D.read_bytes()==(R/'build/version.dll').read_bytes() and b'r.RenderTargetPoolMin=2048' in ini.read_bytes())
 ver('registro desligado por padrao',b'Registro=0' in (B/'sh2patch/sh2patch.ini').read_bytes())
+(B/'sh2patch/menu.ini').write_text('[Ajustes]')
 ver('desinstala e limpa',run('/desinstalar').returncode==0 and not D.exists() and not (B/'sh2patch').exists() and norm(ini.read_bytes())==[])
 ini.write_bytes(O)
 ver('instala com ajustes do usuario',run('/instalar','/registro').returncode==0 and b'Registro=1' in (B/'sh2patch/sh2patch.ini').read_bytes() and all(l in norm(ini.read_bytes()) for l in norm(O)))
