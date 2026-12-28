@@ -17,6 +17,15 @@ Medições no computador acima, quase sempre no mesmo trajeto, com poucas repeti
 
 Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos não se somam, e não há uma comparação medida do patch completo contra o jogo original.
 
+**Shaders de ray tracing (novo na 0.2.0):** contagem nos 40 segundos depois de carregar uma partida, com o ray tracing ligado.
+
+| | Sem o preparo, 1ª vez | Sem o preparo, driver já aquecido | Com o preparo |
+|---|---|---|---|
+| Shaders de ray tracing compilados | 382 | 374 | 6 |
+| Quadros acima de 50 ms | 18 | 8 | 6 |
+
+É uma volta de cada, em dias e versões do patch diferentes, e talvez não no mesmo save. A queda no número de shaders é clara. Já a dos quadros lentos pode ter ajuda do cache do driver. Com o ray tracing desligado, esse preparo não roda.
+
 **VSync:** com o VSync do jogo ligado e sem ray tracing, a imagem ficava presa na tela cerca de 3 vezes por volta. Com ele desligado, isso não aconteceu na volta medida. Esse ganho vem da opção do jogo, não do patch.
 
 **FPS médio:** o objetivo é a regularidade, não mais FPS. Não medi um aumento de FPS contra o jogo original.
@@ -27,6 +36,7 @@ Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos
 - **Objetos podem aparecer um quadro depois** quando saem de trás de uma parede.
 - **Mais memória de vídeo:** o patch guarda blocos que o jogo descartaria, com até 1 GB ocioso, e evita liberar texturas de sombra até 2 GB. Pode ser ruim em placas com pouca memória. Isso não foi testado.
 - **Abertura mais pesada:** o preparo dos shaders usa 75% dos núcleos do processador, contra 20% no jogo original.
+- **Mais memória RAM e engasgos na primeira abertura, com ray tracing:** cerca de 1 GB a mais de RAM e quadros de 0,2 a 0,3 segundo durante o carregamento, enquanto os shaders são compilados por cerca de 9 segundos. Na abertura seguinte, cerca de 0,2 GB e menos de 1 segundo.
 - **Corte na imagem:** sem o VSync e sem FreeSync ou G-Sync, a imagem pode parecer cortada ao girar a câmera.
 
 ## Requisitos
@@ -64,7 +74,7 @@ O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e
 ## Problemas conhecidos
 
 - Houve um travamento do driver de vídeo ao voltar ao menu com o ray tracing ligado. A causa não foi descoberta, e o patch não está descartado. Salve antes de voltar ao menu.
-- A primeira visita a cada área ainda pode travar, principalmente com ray tracing, enquanto o jogo compila shaders. Nas visitas seguintes melhora.
+- A primeira visita a cada área ainda pode travar enquanto o jogo compila shaders. Com ray tracing, 176 ainda foram compilados ao longo de uma partida de 12 minutos, em segundo plano.
 - Restam travadas pequenas, de 15 a 23 ms, em pontos fixos.
 - Se outro mod já usa `version.dll`, o instalador não continua.
 
@@ -114,9 +124,34 @@ As medições e o histórico estão em [docs/NOTAS.md](docs/NOTAS.md).
 | SecureAge | `Malicious` |
 | Trapmine | `Suspicious.low.ml.score` |
 
-Acreditamos que sejam falsos positivos, mas isso ainda não foi confirmado pelos fabricantes. O instalador da 0.1.0-alpha foi enviado à Microsoft para análise, e o andamento está em [docs/ANTIVIRUS.md](docs/ANTIVIRUS.md). O patch carrega uma DLL sem assinatura dentro do jogo e altera código na memória, o que se parece com o comportamento de alguns vírus. Ele não acessa a internet.
+Duas compilações de teste desta linha, com o menu e o mapa de shaders, também foram bloqueadas pelo Defender em nosso computador, como `Trojan:Win32/Wacatac.C!ml`. O arquivo que você baixar pode ser bloqueado.
 
-Não desligue o antivírus por causa do patch. Se ele for bloqueado e você não quiser confiar no arquivo pronto, leia o código e compile o seu. Para conferir um arquivo baixado, compare o SHA-256 com o `SHA256SUMS.txt` da página da versão.
+**Nossa avaliação é que são falsos positivos, mas nenhum fabricante confirmou isso ainda.** O instalador da 0.1.0-alpha foi enviado à Microsoft, e o andamento está em [docs/ANTIVIRUS.md](docs/ANTIVIRUS.md).
+
+O patch faz coisas que também aparecem em programas maliciosos:
+
+- entra no jogo como uma `version.dll` sem assinatura, que o Windows carrega no lugar da original;
+- altera código do jogo e do DirectX na memória, enquanto o jogo roda;
+- filtra as teclas da janela do jogo, para o menu F8 funcionar;
+- vai embutido dentro do instalador, que grava na pasta do jogo.
+
+Ele não acessa a internet nem lê teclas de outros programas. Você não precisa acreditar nisso: confira.
+
+### Conferir e compilar por conta própria
+
+1. Baixe o código: `git clone https://github.com/lluiseduardo-silva/sh2patch`, ou **Code > Download ZIP** no GitHub.
+2. Leia o que roda no seu computador. São poucos arquivos: `src/sh2patch.cpp`, `src/menu.inl`, `src/mapa.inl`, `src/vt.c` e `src/exports.c` formam a DLL; `instalador/instalador.cpp` e `instalador/mapa.inl` formam o instalador. Se quiser, peça a uma pessoa ou a um assistente de IA de sua confiança para revisar.
+3. Instale o [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) com a opção **Desenvolvimento para desktop com C++**.
+4. Rode `build.cmd`. A DLL sai em `build\version.dll` e o instalador, já com ela dentro, em `dist\SH2Patch-Instalador.exe`.
+5. Use o instalador que você compilou. O hash dele não será igual ao publicado, porque cada compilação grava a data. O antivírus também pode acusar a sua compilação.
+
+Para conferir um arquivo baixado, compare o hash com o `SHA256SUMS.txt` da página da versão. Isso mostra que é o arquivo que publicamos, não que ele é seguro:
+
+```powershell
+Get-FileHash .\SH2Patch-Instalador.exe
+```
+
+Não desligue o antivírus por causa do patch. Se não confiar nele, não instale.
 
 ## Licença
 

@@ -15,3 +15,9 @@ Envios do patch para análise como falso positivo. Atualize a situação quando 
 - **Detecção que motivou o envio:** `Trojan:Win32/Wacatac.B!ml`, vista no VirusTotal com a versão interna 0.14
 - **Nuvem:** pendente
 - **Cliente (definições 1.467.208.0):** pendente
+
+## 0.2.0-alpha
+
+Ainda não enviada. `SH2Patch-Instalador.exe`, SHA-256 `08e0d4b9d0d8774ccd2845860d9fb452e63f1c6daf378ec3c6c01b5b0219bbaa`.
+
+Duas compilações de teste anteriores a ela, que não foram publicadas, foram bloqueadas pelo Defender em 28/12/2026 como `Trojan:Win32/Wacatac.C!ml`.
