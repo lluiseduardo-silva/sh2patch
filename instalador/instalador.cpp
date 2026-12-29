@@ -56,10 +56,16 @@ static fs::path escolherPasta(HWND w){ fs::path r; IFileOpenDialog* d=nullptr; i
 static fs::path pastaConfig(){ PWSTR p=nullptr; if(FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&p))) falha(L"Não achei a pasta de configurações do Windows."); fs::path r=fs::path(p)/L"SilentHill2"/L"Saved"/L"Config"/L"Windows"; CoTaskMemFree(p); return r; }
 
 // ---------- Engine.ini ----------
-// O jogo regrava o arquivo ao fechar e apaga comentarios: as nossas chaves saem pelo nome. O que ja estava no original fica.
+// O jogo apaga os comentarios. Remover somente os pares chave/valor do patch
+// em SystemSettings, descontando os que ja estavam no arquivo original.
 static string apara(string s){ size_t a=s.find_first_not_of(" \t\r\n"),b=s.find_last_not_of(" \t\r\n"); return a==string::npos?"":s.substr(a,b-a+1); }
 static vector<string> linhas(const string& t){ vector<string> v; size_t i=0; while(i<=t.size()){ size_t f=t.find('\n',i); string l=t.substr(i,f==string::npos?string::npos:f-i); if(!l.empty()&&l.back()=='\r') l.pop_back(); v.push_back(l); if(f==string::npos) break; i=f+1; } return v; }
-static string chave(const string& l){ return apara(l.substr(0,l.find('='))); }
+static string chave(const string& l){
+    string k=apara(l.substr(0,l.find('=')));
+    for(char& c:k) if(c>='A'&&c<='Z') c+='a'-'A';
+    return k;
+}
+static string ajuste(const string& l){ return chave(l)+"="+apara(l.substr(l.find('=')+1)); }
 static bool utf16(const string& s){ return s.size()>=2&&(BYTE)s[0]==0xFF&&(BYTE)s[1]==0xFE; }
 static string decod(const string& s){ return utf16(s)?estreito(wstring((const wchar_t*)(s.data()+2),(s.size()-2)/2)):s; }
 static string cod(const string& s,bool u16){ if(!u16) return s; wstring w=largo(s); return string("\xFF\xFE",2)+string((const char*)w.data(),w.size()*2); }
@@ -67,18 +73,61 @@ static void ajustarEngine(const fs::path& dir,bool instalar){
     fs::path ini=dir/L"Engine.ini", ini0=dir/L"Engine.ini.antes-do-sh2patch"; std::error_code e; const bool tinha=fs::exists(ini,e);
     if(!tinha&&!instalar) return;
     string bruto=tinha?ler(ini):"", velho=decod(bruto); fs::create_directories(dir,e);
-    if(tinha&&instalar&&!fs::exists(ini0,e)&&!CopyFileW(ini.c_str(),ini0.c_str(),TRUE)) falha(L"Não consegui guardar a cópia do Engine.ini. Nada foi alterado nele.");
-    std::set<string> orig; size_t secoes=0; if(fs::exists(ini0,e)) for(auto& l:linhas(decod(ler(ini0)))){ orig.insert(apara(l)); secoes+=apara(l)=="[SystemSettings]"; }
-    vector<string> nossas; std::set<string> chaves={"r.RayTracing","r.RayTracing.Geometry.MaxBuiltPrimitivesPerFrame","r.Shadow.WholeSceneShadowCacheMb"};
-    for(int id:{102,103}) for(auto& l:linhas(recurso(id))){ string t=apara(l); if(t.empty()||t[0]==';'||t[0]=='['||t.find('=')==string::npos) continue; nossas.push_back(t); chaves.insert(chave(t)); }
-    vector<string> r; for(auto& l:linhas(velho)){ string t=apara(l); if(t==INI_A||t==INI_Z) continue; if(orig.count(t)||!chaves.count(chave(t))) r.push_back(l); }
+    if(instalar&&!fs::exists(ini0,e)){
+        // Um Engine.ini criado pelo patch nao pode virar o original na reinstalacao.
+        if(!tinha) gravar(ini0,"");
+        else if(!CopyFileW(ini.c_str(),ini0.c_str(),TRUE)) falha(L"Não consegui guardar a cópia do Engine.ini. Nada foi alterado nele.");
+    }
+    string original=fs::exists(ini0,e)?decod(ler(ini0)):"";
+    const string bom="\xEF\xBB\xBF";
+    const bool comBom=velho.compare(0,3,bom)==0;
+    if(comBom) velho.erase(0,3);
+    if(original.compare(0,3,bom)==0) original.erase(0,3);
+    std::multiset<string> orig;
+    size_t secoes=0;
+    bool sistema=false;
+    for(auto& l:linhas(original)){
+        string t=apara(l);
+        if(!t.empty()&&t[0]=='['){ sistema=chave(t)=="[systemsettings]"; secoes+=sistema; }
+        else if(sistema&&t.find('=')!=string::npos) orig.insert(ajuste(t));
+    }
+    vector<string> nossas;
+    std::set<string> padroes, personalizadas;
+    for(int id:{102,103,105}) for(auto& l:linhas(recurso(id))){
+        string t=apara(l);
+        if(t.empty()||t[0]==';'||t[0]=='['||t.find('=')==string::npos) continue;
+        nossas.push_back(t);
+        padroes.insert(ajuste(t));
+    }
+    vector<string> r;
+    sistema=false;
+    for(auto& l:linhas(velho)){
+        string t=apara(l);
+        if(t==INI_A||t==INI_Z) continue;
+        if(!t.empty()&&t[0]=='[') sistema=chave(t)=="[systemsettings]";
+        else if(sistema&&t.find('=')!=string::npos){
+            auto par=ajuste(t);
+            auto it=orig.find(par);
+            if(it!=orig.end()) orig.erase(it);
+            else if(padroes.count(par)) continue;
+            personalizadas.insert(chave(t));
+        }
+        r.push_back(l);
+    }
     // Tira as secoes [SystemSettings] vazias que passam do numero que o usuario ja tinha, da ultima para a primeira.
-    size_t sobra=0; for(auto& l:r) sobra+=apara(l)=="[SystemSettings]"; sobra-=sobra<secoes?sobra:secoes;
-    for(size_t i=r.size();i-->0&&sobra;){ if(apara(r[i])!="[SystemSettings]") continue; size_t j=i+1; while(j<r.size()&&(apara(r[j]).empty()||apara(r[j])[0]==';')) j++; if(j==r.size()||apara(r[j])[0]=='['){ r.erase(r.begin()+i,r.begin()+j); sobra--; } }
+    size_t sobra=0; for(auto& l:r) sobra+=chave(l)=="[systemsettings]"; sobra-=sobra<secoes?sobra:secoes;
+    for(size_t i=r.size();i-->0&&sobra;){ if(chave(r[i])!="[systemsettings]") continue; size_t j=i+1; while(j<r.size()&&apara(r[j]).empty()) j++; if(j==r.size()||apara(r[j])[0]=='['){ r.erase(r.begin()+i,r.begin()+j); sobra--; } }
     while(!r.empty()&&apara(r.back()).empty()) r.pop_back();
     string novo; for(auto& l:r) novo+=l+"\r\n";
-    if(instalar){ if(!novo.empty()) novo+="\r\n"; novo+=string(INI_A)+"\r\n[SystemSettings]\r\n"; for(auto& l:nossas) novo+=l+"\r\n"; novo+=string(INI_Z)+"\r\n"; }
-    if(novo!=velho) gravar(ini,cod(novo,utf16(bruto))); }
+    if(instalar){
+        string bloco;
+        for(auto& l:nossas) if(!personalizadas.count(chave(l))) bloco+=l+"\r\n";
+        if(!bloco.empty()){
+            if(!novo.empty()) novo+="\r\n";
+            novo+=string(INI_A)+"\r\n[SystemSettings]\r\n"+bloco+INI_Z+"\r\n";
+        }
+    }
+    if(novo!=velho) gravar(ini,cod((comBom?bom:"")+novo,utf16(bruto))); }
 
 #include "mapa.inl"
 // ---------- acoes ----------
@@ -88,6 +137,8 @@ static string iniPatch(bool registro){ return string("[SH2Patch]\r\n")
     +"; Quadros de folga das consultas de oclusao (1 = jogo original, espera a placa a cada quadro)\r\nOclusaoQuadros=2\r\n"
     +"; Triangulos de geometria de ray tracing montados por quadro (0 = sem limite, como no jogo)\r\nLimiteBLAS=100000\r\n"
     +"; Compila na abertura os shaders de ray tracing da lista do jogo (0 = nao, 1 = se a opcao Raytracing estiver ligada, 2 = sempre)\r\nAquecerRT=1\r\n; Texturas de cubo (2 = fila nativa experimental, 1 = uma espera por textura, 0 = como no jogo)\r\nJuntarCubo=2\r\n"
+    +"; Acelera a busca de objetos ligados entre si (2 = ligado, 0 = como no jogo)\r\nIndiceAnexos=2\r\n"
+    +"; Prepara combinacoes conhecidas de shaders de ray tracing (2 = ligado com AquecerRT ativo, 0 = desligado)\r\nAquecerHospital=2\r\n"
     +"; Registro detalhado de cada quadro (cerca de 150 MB por hora de jogo) e diagnostico de travamento da placa de video\r\nRegistro="+(registro?"1":"0")+"\r\nDRED="+(registro?"1":"0")+"\r\nAmostragemUs=0\r\nAlternarSeg=0\r\n"
     +"; Tecla do menu avancado, em codigo do Windows (119 = F8, 45 = Insert, 0 = sem menu)\r\nTeclaMenu=119\r\n"; }
 static void conferirFechado(){ if(jogoAberto()) falha(L"O jogo está aberto. Feche o SILENT HILL 2 e tente de novo."); }
@@ -96,11 +147,23 @@ static void instalar(const fs::path& jogo,const fs::path& conf,bool registro){
     if(sha256(b/EXE)!=HASH) falha(L"Esta versão do jogo não é a testada (Steam, build 17080069). Nada foi alterado.");
     const bool tinhaDll=fs::exists(dll,e), nossa=fs::exists(marca,e);
     if(tinhaDll&&!nossa) falha(L"Já existe outra version.dll na pasta do jogo, provavelmente de outro mod. Remova esse mod antes. Nada foi alterado.");
-    string antiga=tinhaDll?ler(dll):"";
+    const auto cfg=pasta/L"sh2patch.ini";
+    const bool tinhaCfg=fs::exists(cfg,e);
+    string antiga=tinhaDll?ler(dll):"", cfgAntiga=tinhaCfg?ler(cfg):"", marcaAntiga=nossa?ler(marca):"";
     fs::create_directories(pasta,e); if(!fs::is_directory(pasta,e)) falha(L"Sem permissão para gravar na pasta do jogo:\n"+b.wstring());
-    gravar(pasta/L"sh2patch.ini",iniPatch(registro)); gravar(dll,recurso(101));
-    try{ gravar(marca,"SH2Patch 0.2.2-alpha\r\n"); ajustarEngine(conf,true); ajustarMapa(conf,true); }
-    catch(...){ if(tinhaDll) gravar(dll,antiga); else{ DeleteFileW(dll.c_str()); DeleteFileW(marca.c_str()); } throw; } }
+    bool gravouDll=false,gravouMarca=false;
+    gravar(cfg,iniPatch(registro));
+    try{
+        gravar(dll,recurso(101)); gravouDll=true;
+        gravar(marca,"SH2Patch 0.2.3-alpha\r\n"); gravouMarca=true;
+        ajustarEngine(conf,true); ajustarMapa(conf,true);
+    }catch(...){
+        if(gravouDll){ if(tinhaDll) gravar(dll,antiga); else DeleteFileW(dll.c_str()); }
+        if(gravouMarca){ if(nossa) gravar(marca,marcaAntiga); else DeleteFileW(marca.c_str()); }
+        if(tinhaCfg) gravar(cfg,cfgAntiga); else DeleteFileW(cfg.c_str());
+        throw;
+    }
+}
 static void desinstalar(const fs::path& jogo,const fs::path& conf){
     conferirFechado(); fs::path b=bin(jogo),pasta=b/L"sh2patch",marca=pasta/L"instalado.txt"; std::error_code e;
     if(!fs::exists(marca,e)) falha(L"O SH2Patch não está instalado nesta pasta. Nada foi alterado.");
@@ -110,7 +173,7 @@ static void desinstalar(const fs::path& jogo,const fs::path& conf){
 
 // ---------- janela ----------
 static int dialogo(HWND w,const wchar_t* icone,const wstring& t,const wstring& c,const vector<TASKDIALOG_BUTTON>& b={},const wchar_t* caixa=nullptr,BOOL* marcada=nullptr,const wchar_t* rodape=nullptr){
-    TASKDIALOGCONFIG d={sizeof d}; d.hwndParent=w; d.dwFlags=TDF_ALLOW_DIALOG_CANCELLATION|(b.empty()?0:TDF_USE_COMMAND_LINKS); d.pszWindowTitle=L"SH2Patch 0.2.2-alpha"; d.pszMainIcon=icone; d.pszMainInstruction=t.c_str(); d.pszContent=c.c_str();
+    TASKDIALOGCONFIG d={sizeof d}; d.hwndParent=w; d.dwFlags=TDF_ALLOW_DIALOG_CANCELLATION|(b.empty()?0:TDF_USE_COMMAND_LINKS); d.pszWindowTitle=L"SH2Patch 0.2.3-alpha"; d.pszMainIcon=icone; d.pszMainInstruction=t.c_str(); d.pszContent=c.c_str();
     d.pButtons=b.data(); d.cButtons=(UINT)b.size(); d.dwCommonButtons=TDCBF_CLOSE_BUTTON; d.pszVerificationText=caixa; d.pszFooter=rodape; int r=0; if(FAILED(TaskDialogIndirect(&d,&r,nullptr,marcada))) return 0; return r; }
 static int janela(fs::path jogo,const fs::path& conf){
     for(;;){ std::error_code e; bool ha=!jogo.empty(), inst=ha&&fs::exists(bin(jogo)/L"sh2patch"/L"instalado.txt",e); BOOL regs=FALSE;

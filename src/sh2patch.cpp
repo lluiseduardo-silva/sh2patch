@@ -428,13 +428,38 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS* e){
 struct FindWin{ HWND h; };
 static BOOL CALLBACK ew(HWND h,LPARAM l){ DWORD p; GetWindowThreadProcessId(h,&p); wchar_t c[64]; if(p==GetCurrentProcessId()&&IsWindowVisible(h)&&GetClassNameW(h,c,64)&&!wcscmp(c,L"UnrealWindow")){ ((FindWin*)l)->h=h; return FALSE;} return TRUE; }
 #include "mapa.inl"
+static void* registrarPedidoRT(void* cmd,const void* in,uint32_t flags){
+    void* pronto=g_rtGet(cmd,in,flags);
+    Hospital::antecipar(cmd,in,flags,pronto!=nullptr);
+    return pronto;
+}
+static void instalarRegistroRT(uint8_t* b){
+    if(!g_rtGet || !g_mapaOk) return;
+    if(!Hospital::duasOrdens) return;
+    auto c=b+0x378C709; int32_t d;
+    memcpy(&d,c+1,4);
+    const uint8_t antes[]={0x48,0x8d,0x55,0x20,0x45,0x8b,0xc6,0xe8};
+    if(memcmp(c-7,antes,sizeof antes) || c+5+d!=b+MAPA_RT) {logf("RT: chamada de cena divergente");return;}
+    auto s=(uint8_t*)mapaStub(b+0x8000000,(void*)registrarPedidoRT);
+    if(!s) return;
+    int64_t dif=s-(c+5);
+    DWORD antigo;
+    if(dif!=(int32_t)dif || !VirtualProtect(c+1,4,PAGE_EXECUTE_READWRITE,&antigo)) return;
+    d=(int32_t)dif;
+    memcpy(c+1,&d,4);
+    VirtualProtect(c+1,4,antigo,&antigo);
+    FlushInstructionCache(GetCurrentProcess(),c,5);
+    logf("RT: acompanhamento de pedidos ativo");
+}
 #include "cubo.inl"
+#include "anexos.inl"
 static DWORD WINAPI initThread(void*){
     LARGE_INTEGER q; QueryPerformanceFrequency(&q); g_qpf=(double)q.QuadPart; g_t0=qpc(); { uint64_t c0=__rdtsc(); int64_t q0=qpc(); Sleep(50); g_tscMs=(double)(__rdtsc()-c0)/ms(qpc()-q0); }
     GetModuleFileNameW(g_self,g_dir,MAX_PATH); *wcsrchr(g_dir,L'\\')=0; wcscat_s(g_dir,L"\\sh2patch"); CreateDirectoryW(g_dir,nullptr);
     wchar_t p[MAX_PATH]; swprintf(p,MAX_PATH,L"%s\\sh2patch.log",g_dir); { wchar_t q[MAX_PATH]; swprintf(q,MAX_PATH,L"%s\\sh2patch-anterior.log",g_dir); MoveFileExW(p,q,MOVEFILE_REPLACE_EXISTING); } g_log=_wfopen(p,L"w");
     auto b=(uint8_t*)GetModuleHandleW(nullptr); auto nt=(IMAGE_NT_HEADERS*)(b+((IMAGE_DOS_HEADER*)b)->e_lfanew); auto sec=IMAGE_FIRST_SECTION(nt); g_text=b+sec->VirtualAddress; g_textN=sec->Misc.VirtualSize;
-    logf("SH2Patch 0.2.2-alpha iniciado, exe timestamp=%lu %s",nt->FileHeader.TimeDateStamp,nt->FileHeader.TimeDateStamp==1737472969?"(versao conhecida)":"(VERSAO DESCONHECIDA)");
+    const char* versao="0.2.3-alpha";
+    logf("SH2Patch %s iniciado, exe timestamp=%lu %s",versao,nt->FileHeader.TimeDateStamp,nt->FileHeader.TimeDateStamp==1737472969?"(versao conhecida)":"(VERSAO DESCONHECIDA)");
     swprintf(p,MAX_PATH,L"%s\\sh2patch.ini",g_dir); g_recUpload=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarUpload",0,p); g_recHeap=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarHeaps",0,p);
     g_capUpload=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoUploadMB",512,p)<<20; g_capHeap=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoHeapsMB",512,p)<<20;
     g_periodUs=GetPrivateProfileIntW(L"SH2Patch",L"AmostragemUs",1000,p); g_reg=GetPrivateProfileIntW(L"SH2Patch",L"Registro",1,p)!=0; if(!g_reg) g_periodUs=0;
@@ -443,6 +468,9 @@ static DWORD WINAPI initThread(void*){
         g_oclNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoQuadros",0,p); if(g_oclNovo>=2&&g_oclNovo<=3&&g_hzbNovo==0&&oclInstala(b)){ oclEscreve(g_oclNovo); logf("oclusao: %ld quadros de folga",*g_oclN); }
         g_blasNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"LimiteBLAS",0,p); if(g_blasNovo>0){ g_blasLim=(volatile LONG*)(b+0x7E28824); g_blasJogo=*g_blasLim; if(g_blasJogo!=-1){ logf("ray tracing: limite inesperado %d, nao aplicado",g_blasJogo); g_blasLim=nullptr; } else { blasAplica(true); g_blasFila=(volatile LONG*)(b+0x82633F0+0x30); logf("ray tracing: no maximo %d triangulos de geometria por quadro, fora dos carregamentos",g_blasNovo); } } }
     if(nt->FileHeader.TimeDateStamp==1737472969) { mapaInstala(b,(int)GetPrivateProfileIntW(L"SH2Patch",L"AquecerRT",1,p)); cuboInstala(b,(int)GetPrivateProfileIntW(L"SH2Patch",L"JuntarCubo",1,p)); }
+    if(nt->FileHeader.TimeDateStamp==1737472969) Hospital::instalar(b,GetPrivateProfileIntW(L"SH2Patch",L"AquecerHospital",0,p));
+    if(nt->FileHeader.TimeDateStamp==1737472969) instalarRegistroRT(b);
+    if(nt->FileHeader.TimeDateStamp==1737472969) Anexos::instalar(b,GetPrivateProfileIntW(L"SH2Patch",L"IndiceAnexos",0,p));
     logf("ReciclarUpload=%d ReciclarHeaps=%d, amostragem=%d us%s",g_recUpload,g_recHeap,g_periodUs,g_periodUs>0?"":" (modo leve)"); if(!g_reg) logf("registro por quadro desligado");
     if(GetPrivateProfileIntW(L"SH2Patch",L"DRED",0,p)) dredLiga();
     AddVectoredExceptionHandler(0,veh);

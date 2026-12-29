@@ -6,10 +6,13 @@ static const uint32_t MAPA_CALL=0x40701FD, MAPA_PRE=0x406B290, MAPA_SHADER=0x405
 typedef bool(*PreFn)(void*,void*,uint32_t,uint8_t*); typedef void**(*ShaderFn)(void**,uint32_t,const uint8_t*); typedef void*(*RtFn)(void*,const void*,uint32_t);
 static PreFn o_pre; static ShaderFn g_shader; static RtFn g_rtGet;
 static std::atomic<int> g_mapaPed{0},g_mapaSem{0},g_mapaSinc{0}; static std::atomic<bool> g_mapaOk{false}; static std::atomic<int64_t> g_mapaT{0};
+static void* mapaStub(uint8_t*,void*);
+#include "hospital.inl"
 static bool mapaPede(void* cmd,uint32_t plat,const uint8_t* pso){
     __try{
         void* sh=nullptr; g_shader(&sh,plat,pso+0x1D8); if(!sh){ g_mapaSem++; return false; }
         const uint8_t f=pso[0x1F0]; if(f<6||f>9||*((uint8_t*)sh+0x24)!=f){ g_mapaSem++; return false; } // 6 raygen, 7 miss, 8 hit group, 9 callable
+        if(f==7) Hospital::observar(sh,pso+0x1D8,*(const uint32_t*)(pso+0x1EC),pso[0x1F1]!=0);
         alignas(16) uint8_t in[128]={}; *(uint32_t*)in=8; memcpy(in+4,pso+0x1EC,4); in[8]=pso[0x1F1]; in[0x30]=1; // atributos, payload, indexacao, parcial
         void* tab[1]={sh}; const int i=f-6; uint64_t h; memcpy(&h,(uint8_t*)sh+0x10,8);
         *(uint64_t*)(in+0x10+8*i)=(h+0xDA48BFD15CE60C08ull)^0x4F1A08F64CAE0C3Dull; *(void***)(in+0x40+16*i)=tab; *(int*)(in+0x48+16*i)=1;

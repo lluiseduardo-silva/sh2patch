@@ -4,11 +4,24 @@ Patch de fã para reduzir as travadas do remake de SILENT HILL 2 (2024) no PC. S
 
 > **Se você usa a 0.1.0-alpha ou a 0.2.0-alpha, atualize.** A 0.2.0-alpha derrubava o jogo ao carregar uma partida com o ray tracing ligado (erro de placa de vídeo `887A0006`): 8 quedas em 8 ao carregar o mesmo save depois de jogar na rua. A 0.1.0-alpha tem o mesmo ajuste que causava isso. As duas foram retiradas. A 0.2.1-alpha passou por 15 carregamentos do mesmo save sem cair, em um computador.
 
-> **[Baixar a versão de testes 0.2.2-alpha](https://github.com/lluiseduardo-silva/sh2patch/releases/tag/v0.2.2-alpha)**. Os testes foram feitos em um computador com Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória e Windows 11, em 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
+> **[Baixar a versão de testes 0.2.3-alpha](https://github.com/lluiseduardo-silva/sh2patch/releases/tag/v0.2.3-alpha)**. Os testes foram feitos em um computador com Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória e Windows 11, em 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
 
 ## O que muda
 
-**0.2.2-alpha**. O patch agora usa a fila do jogo para copiar texturas de cubo, usadas nos reflexos. Isso reduz o tempo que a renderização passa esperando durante a travessia. Também ajustamos quando o limite de geometria de ray tracing é suspenso na rua.
+**0.2.3-alpha** reduz travadas em algumas transições. As mudanças atuam onde o jogo executa as mesmas operações, sem consultar o nome da área.
+
+| O que medimos | Sem o ajuste | Com o ajuste |
+|---|---:|---:|
+| Pior quadro na transição em Wood Side, com e sem o índice de objetos | 58,7 a 81,8 ms | 15,6 a 19,2 ms |
+| Saltos da câmera por volta no hospital, com e sem as mudanças de ray tracing e carregamento | 7 a 10 | 2 a 3 |
+
+Em Wood Side, comparamos duas voltas sem o índice e três com ele em um trecho de cerca de quatro segundos. No hospital, comparamos três voltas de controle e duas com os dois ajustes juntos. Contamos saltos quando o relógio da simulação avançou mais de 1,5 vez a mediana local e mais de 4 ms acima dela. O número de intervalos irregulares de exibição medidos pelo PresentMon passou de 1 a 2 por volta para 2 nas duas voltas com os ajustes. Ainda há travadas em áreas novas.
+
+São testes dos ajustes em uma versão de medição, com ray tracing ligado e rotas automatizadas. Os inimigos tiveram a agressividade limitada só nesses testes. A versão distribuída mantém o comportamento normal dos inimigos. Os resultados medem trechos específicos e não estimam o ganho de FPS médio no jogo inteiro.
+
+### Comparação da 0.2.2-alpha
+
+A 0.2.2-alpha passou a usar a fila do jogo para copiar texturas de cubo, usadas nos reflexos. Isso reduz o tempo que a renderização passa esperando durante a travessia. Também ajustamos quando o limite de geometria de ray tracing é suspenso na rua.
 
 | 0,1% low em FPS ↑ | Jogo original | 0.2.1-alpha | 0.2.2-alpha |
 |---|---:|---:|---:|
@@ -71,8 +84,8 @@ Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos
 
 ## Instalar
 
-1. Baixe `SH2Patch-Instalador.exe` na [página da versão](https://github.com/lluiseduardo-silva/sh2patch/releases/tag/v0.2.2-alpha), feche o jogo e abra o instalador. Ele encontra o jogo pela Steam ou pede a pasta.
-2. Clique em **Instalar**.
+1. Baixe `SH2Patch-Instalador.exe` na [página da versão](https://github.com/lluiseduardo-silva/sh2patch/releases/tag/v0.2.3-alpha), feche o jogo e abra o instalador. Ele encontra o jogo pela Steam ou pede a pasta.
+2. Clique em **Instalar** ou **Atualizar ou reparar**.
 3. Nas opções do jogo, desligue o VSync. Se o monitor tiver FreeSync ou G-Sync, deixe-o ligado.
 
 O instalador não tem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen. Leia também a seção [Antivírus](#antivírus).
@@ -87,6 +100,9 @@ O patch não muda o FSR. Em placas compatíveis, o driver da AMD troca o FSR 3.1
 
 ## O que ele faz
 
+- Acelera a consulta de objetos anexados a outros objetos pelo caminho de Blueprint de `GetAttachedActors`. A partir de 64 entradas, um índice temporário evita procurar duplicatas percorrendo a lista inteira a cada inserção. Para desativar, use `IndiceAnexos=0` em `sh2patch.ini` e reinicie o jogo.
+- Com ray tracing ligado ao abrir o jogo, antecipa combinações conhecidas de shaders quando identifica uma sequência compatível. A opção `AquecerHospital=2` pode atuar também fora do hospital. Se notar materiais ou iluminação incorretos, teste `AquecerHospital=0` em `sh2patch.ini` e reinicie o jogo.
+- Distribui o registro dos componentes de uma área em mais quadros. O orçamento passa de 2,5 para 1 ms na configuração testada. Isso pode atrasar o aparecimento de objetos. Para testar sem esse ajuste, feche o jogo e remova a linha `s.LevelStreamingActorsUpdateTimeLimit=1.0` que o patch adicionou ao `Engine.ini`. Preserve valores que já eram seus.
 - Reaproveita blocos de memória de vídeo que o jogo cria e destrói durante a travessia.
 - **Experimental**. Com `JuntarCubo=2` no `sh2patch.ini`, enfileira a cópia das faces de texturas de cubo quando o motor permite. Se observar falhas nos reflexos ou instabilidade, feche o jogo e teste `JuntarCubo=1` para esperar uma vez por textura ou `JuntarCubo=0` para usar o comportamento original.
 - Troca o método de oclusão que fazia a renderização esperar a placa de vídeo a cada quadro.
@@ -136,6 +152,8 @@ Precisa do Visual Studio 2022 Build Tools com C++. Rode `build.cmd`: a DLL sai e
 - `test\menu.cmd` testa o menu, sem o jogo.
 - `test\cubo.cmd` testa a fila de cópias com e sem registro e os modos de compatibilidade.
 - `test\controle.cmd` testa a combinação L3 + R3.
+- `test\anexos.cmd` compara o índice com uma busca linear em árvores e grafos com ciclos e duplicatas.
+- `test\hospital.cmd` verifica as sequências de shaders e os casos em que o ajuste deve ficar inativo.
 - `instalar.ps1` e `desinstalar.ps1` servem para desenvolvimento, com os perfis de medição.
 
 As medições e o histórico estão em [docs/NOTAS.md](docs/NOTAS.md).
@@ -168,7 +186,7 @@ Ele não acessa a internet nem lê teclas de outros programas. Você não precis
 ### Conferir e compilar por conta própria
 
 1. Baixe o código: `git clone https://github.com/lluiseduardo-silva/sh2patch`, ou **Code > Download ZIP** no GitHub.
-2. Revise o código da DLL em `src/sh2patch.cpp`, `src/cubo.inl`, `src/controle.inl`, `src/menu.inl`, `src/mapa.inl`, `src/vt.c` e `src/exports.c`. O instalador usa `instalador/instalador.cpp` e `instalador/mapa.inl`.
+2. Revise o código da DLL em `src/sh2patch.cpp`, `src/anexos.inl`, `src/hospital.inl`, `src/cubo.inl`, `src/controle.inl`, `src/menu.inl`, `src/mapa.inl`, `src/vt.c` e `src/exports.c`. O instalador usa `instalador/instalador.cpp` e `instalador/mapa.inl`.
 3. Instale o [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) com a opção **Desenvolvimento para desktop com C++**.
 4. Rode `build.cmd`. A DLL sai em `build\version.dll` e o instalador, já com ela dentro, em `dist\SH2Patch-Instalador.exe`.
 5. Use o instalador que você compilou. O hash dele não será igual ao publicado, porque cada compilação grava a data. O antivírus também pode acusar a sua compilação.

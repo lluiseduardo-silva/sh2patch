@@ -1,19 +1,32 @@
-﻿SH2Patch 0.2.2-alpha: instalação manual
+﻿SH2Patch 0.2.3-alpha · Instalação manual
 
 Só para a versão da Steam, build 17080069. Diferente do instalador, aqui ninguém confere a versão do jogo por você.
 
 INSTALAR
-1. Feche o jogo.
-2. Abra a pasta do jogo e entre em SHProto\Binaries\Win64. Se já houver um arquivo version.dll nela, pare: ele é de outro mod.
-3. Copie para lá o arquivo version.dll e a pasta sh2patch.
-4. Abra %LOCALAPPDATA%\SilentHill2\Saved\Config\Windows\Engine.ini no Bloco de Notas, guarde uma cópia do arquivo
-   e cole no final o conteúdo de adicionar-ao-Engine.ini.txt.
+1. Feche o jogo e faça uma cópia dos seus saves.
+2. Abra a pasta do jogo e entre em SHProto\Binaries\Win64. Se houver uma version.dll de outro mod
+   ou se você não souber a origem dela, pare. Se usou o instalador antes, atualize pelo instalador.
+3. Para atualizar uma instalação manual, guarde uma cópia da DLL e da pasta sh2patch.
+   Copie a version.dll e a pasta sh2patch deste ZIP. Isso substitui o sh2patch.ini.
+4. Guarde uma cópia de %LOCALAPPDATA%\SilentHill2\Saved\Config\Windows\Engine.ini.
+   Abra esse arquivo no Bloco de Notas. Se já houver uma seção [SystemSettings], coloque nela
+   apenas as chaves de adicionar-ao-Engine.ini.txt que estiverem faltando. Preserve seus valores
+   personalizados. Se não houver essa seção, cole o conteúdo do arquivo no final.
 5. No jogo, desligue o VSync. Se o monitor tiver FreeSync ou G-Sync, deixe-o ligado.
 
 O mapa de shaders extra só vem pelo instalador. O preparo dos shaders de ray tracing funciona sem ele.
 
+AJUSTES
+Feche o jogo antes de editar sh2patch\sh2patch.ini. Para desativar um ajuste, mude seu valor para 0.
+  JuntarCubo=2 usa a fila do jogo ao carregar texturas de cubo.
+  IndiceAnexos=2 acelera consultas de objetos ligados entre si.
+  AquecerHospital=2 prepara combinações conhecidas de shaders quando o aquecimento de ray tracing está ativo.
+Se objetos aparecerem tarde demais, remova a linha s.LevelStreamingActorsUpdateTimeLimit=1.0
+que você adicionou ao Engine.ini. Se essa chave já existia, mantenha seu valor original.
+
 REMOVER
-Apague version.dll e a pasta sh2patch, e tire do Engine.ini as linhas que você colou.
+Feche o jogo. Remova a version.dll e a pasta sh2patch desta instalação.
+Retire do Engine.ini somente as linhas que você adicionou.
 
 CONFERIR
 Compare o SHA-256 dos arquivos com o SHA256SUMS.txt da página da versão:

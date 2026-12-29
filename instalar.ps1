@@ -20,20 +20,111 @@ $dll=Join-Path $bin 'version.dll'; $nossa=Join-Path $bin 'sh2patch\instalado.txt
 if($SoIni){}
 elseif($SemDiagnostico){ if((Test-Path $nossa)-and(Test-Path $dll)){Remove-Item $dll} }
 else{ if((Test-Path $dll)-and-not(Test-Path $nossa)){throw "Ja existe outra version.dll em $bin (outro mod?). Nada foi alterado."}
-  New-Item -ItemType Directory -Force (Split-Path $nossa)|Out-Null; Copy-Item (Join-Path $PSScriptRoot 'build\version.dll') $dll -Force; 'SH2Patch'|Out-File $nossa -Encoding ascii
-  $r=[int]($Perfil -in 'anti-stutter','completo'); "[SH2Patch]`r`n; Reaproveita blocos de memoria em vez de criar e destruir durante a travessia`r`nReciclarUpload=$r`r`nReciclarHeaps=$r`r`n; Oclusao: 0 = consultas de hardware (padrao do estudio nos consoles). O modo 2 (HZB) para a thread de renderizacao.`r`n$(if($r){"OclusaoHZB=0"}else{"; OclusaoHZB desligada neste perfil"})`r`n; Quadros de folga das consultas de oclusao (1 = jogo original, espera a placa a cada quadro). F10 liga e desliga.`r`nOclusaoQuadros=$(if($r){2}else{1})`r`nAlternarSeg=$AlternarSeg`r`n; Amostragem das threads em microssegundos (0 = modo leve, so os tempos por quadro)`r`nAmostragemUs=$(if($Leve){0}else{1000})`r`n; Triangulos de geometria de ray tracing montados por quadro (0 = sem limite, como no jogo). Se ligado, F10 alterna este limite.`r`nLimiteBLAS=$(if($rt -and $r){100000}else{0})`r`n; Compila na abertura os shaders de ray tracing da lista do jogo (0 = nao, 1 = segue a opcao do jogo, 2 = sempre)`r`nAquecerRT=$(if($rt -and $r){1}else{0})`r`n; Diagnostico de travamento da GPU (custa um pouco de desempenho; 0 = desligado)`r`nDRED=$(if($SemDred){0}else{1})"|Out-File (Join-Path (Split-Path $nossa) 'sh2patch.ini') -Encoding ascii }
-# Engine.ini: o jogo regrava o arquivo ao fechar e apaga comentarios, entao tiramos as nossas chaves pelo nome.
-# Linhas que ja existiam no arquivo original do usuario sao mantidas.
-$velho=''; $orig=@(); if(Test-Path $ini){ if(-not(Test-Path $ini0)){Copy-Item $ini $ini0}; $velho=[IO.File]::ReadAllText($ini) }
-if(Test-Path $ini0){$orig=@([IO.File]::ReadAllLines($ini0)|ForEach-Object{$_.Trim()})}
-$chaves=@('r.RayTracing.Geometry.MaxBuiltPrimitivesPerFrame','r.Shadow.WholeSceneShadowCacheMb')+@(Get-ChildItem (Join-Path $PSScriptRoot 'config\*.ini')|ForEach-Object{[IO.File]::ReadAllLines($_.FullName)}|Where-Object{$_ -match '^\s*([\w.]+)\s*='}|ForEach-Object{($_ -split '=')[0].Trim()})
-$resto=[regex]::Replace($velho,"(?s)\r?\n?"+[regex]::Escape($a)+".*?"+[regex]::Escape($z)+"\r?\n?","`r`n")
-$linhas=@($resto -split "\r?\n"|Where-Object{$t=$_.Trim(); ($orig -contains $t) -or ($chaves -notcontains ($t -split '=')[0].Trim())})
-$resto=$linhas -join "`r`n"
-if($orig -notcontains '[SystemSettings]'){$resto=[regex]::Replace($resto,'(?m)^\[SystemSettings\]\s*(?=^\[|\z)','')}
-$arqs=@{'diagnostico'=@();'anti-stutter'=@('pool-de-render-targets');'aquecimento'=@('aquecimento');'completo'=@('pool-de-render-targets','aquecimento')}[$Perfil]
-if($Perfil -in 'anti-stutter','completo'){ if($rt){'Ray tracing liberado: ligue e desligue nas opcoes do jogo, sem reinstalar.'} else {$arqs=@($arqs)+'sem-ray-tracing'; 'Ray tracing bloqueado (r.RayTracing=0): a opcao do jogo nao tera efeito.'} }
-$bloco=($arqs|ForEach-Object{[IO.File]::ReadAllText((Join-Path $PSScriptRoot "config\$_.ini")).Trim()}) -join "`r`n"
-$novo=$resto; if($bloco){$novo=$resto.TrimEnd()+"`r`n$a`r`n$bloco`r`n$z`r`n"}
-if($novo -ne $velho){ New-Item -ItemType Directory -Force (Split-Path $ini)|Out-Null; [IO.File]::WriteAllText($ini,$novo,(New-Object Text.UTF8Encoding $false)) }
+  New-Item -ItemType Directory -Force (Split-Path $nossa)|Out-Null
+  Copy-Item (Join-Path $PSScriptRoot 'build\version.dll') $dll -Force
+  'SH2Patch 0.2.3-alpha'|Out-File $nossa -Encoding ascii
+  $r=[int]($Perfil -in 'anti-stutter','completo')
+  $completo=$Perfil -eq 'completo'
+  @"
+[SH2Patch]
+ReciclarUpload=$r
+ReciclarHeaps=$r
+$(if($r){'OclusaoHZB=0'}else{'; OclusaoHZB desligada neste perfil'})
+OclusaoQuadros=$(if($r){2}else{1})
+AlternarSeg=$AlternarSeg
+AmostragemUs=$(if($Leve){0}else{1000})
+LimiteBLAS=$(if($rt -and $r){100000}else{0})
+AquecerRT=$(if($rt -and $r){1}else{0})
+JuntarCubo=$(if($completo){2}else{0})
+IndiceAnexos=$(if($completo){2}else{0})
+AquecerHospital=$(if($rt -and $completo){2}else{0})
+DRED=$(if($SemDred){0}else{1})
+"@ | Out-File (Join-Path (Split-Path $nossa) 'sh2patch.ini') -Encoding ascii
+}
+# Engine.ini: preservar ajustes personalizados mesmo depois que o jogo apaga os comentarios.
+$arqs=@{'diagnostico'=@();'anti-stutter'=@('pool-de-render-targets');'aquecimento'=@('aquecimento');'completo'=@('pool-de-render-targets','aquecimento','componentes')}[$Perfil]
+if($Perfil -in 'anti-stutter','completo'){
+  if($rt){'Ray tracing liberado: ligue e desligue nas opcoes do jogo, sem reinstalar.'}
+  else{$arqs=@($arqs)+'sem-ray-tracing';'Ray tracing bloqueado (r.RayTracing=0): a opcao do jogo nao tera efeito.'}
+}
+$velho=''
+$codificacao=[Text.UTF8Encoding]::new($false)
+if(Test-Path -LiteralPath $ini){
+  $leitor=[IO.StreamReader]::new($ini,$true)
+  try{$velho=$leitor.ReadToEnd();$codificacao=$leitor.CurrentEncoding}finally{$leitor.Dispose()}
+  if(!(Test-Path -LiteralPath $ini0)){Copy-Item -LiteralPath $ini -Destination $ini0}
+}elseif($arqs.Count -and !(Test-Path -LiteralPath $ini0)){
+  New-Item -ItemType Directory -Force (Split-Path $ini)|Out-Null
+  [IO.File]::WriteAllBytes($ini0,[byte[]]@())
+}
+$padroes=@{}
+$porArquivo=@{}
+foreach($f in Get-ChildItem (Join-Path $PSScriptRoot 'config\*.ini')){
+  $porArquivo[$f.BaseName]=@(foreach($l in [IO.File]::ReadAllLines($f.FullName)){
+    if($l -match '^\s*([\w.]+)\s*=\s*(.+)$'){
+      $padroes[$Matches[1]]=$Matches[2].Trim()
+      $Matches[1]
+    }
+  })
+}
+$orig=@{}
+$secoes=0
+$sistema=$false
+if(Test-Path -LiteralPath $ini0){
+  foreach($l in [IO.File]::ReadAllLines($ini0)){
+    if($l.Trim().StartsWith('[')){
+      $sistema=$l.Trim() -eq '[SystemSettings]'
+      if($sistema){$secoes++}
+    }elseif($sistema -and $l -match '^\s*([\w.]+)\s*=\s*(.+)$'){
+      $orig[$Matches[1]+'='+$Matches[2].Trim()]++
+    }
+  }
+}
+$usuario=@{}
+$sistema=$false
+$bloco=$false
+$linhas=[Collections.Generic.List[string]]::new()
+foreach($l in ($velho -split '\r?\n')){
+  $t=$l.Trim()
+  if($t -eq $a){$bloco=$true;continue}
+  if($t -eq $z){$bloco=$false;continue}
+  if($bloco -and $t.StartsWith(';')){continue}
+  if($t.StartsWith('[')){
+    $sistema=$t -eq '[SystemSettings]'
+    if($sistema){$secoes--}
+  }elseif($sistema -and $t -match '^([\w.]+)\s*=\s*(.+)$'){
+    $k=$Matches[1]
+    $valor=$Matches[2].Trim()
+    $par=$k+'='+$valor
+    if($orig[$par] -gt 0){$orig[$par]--}
+    elseif($padroes[$k] -eq $valor){continue}
+    $usuario[$k]=$valor
+  }
+  $linhas.Add($l)
+}
+# Preservar as secoes vazias do arquivo original.
+for($i=$linhas.Count-1;$i -ge 0 -and $secoes -lt 0;$i--){
+  if($linhas[$i].Trim() -ne '[SystemSettings]'){continue}
+  $j=$i+1
+  while($j -lt $linhas.Count -and !$linhas[$j].Trim()){$j++}
+  if($j -eq $linhas.Count -or $linhas[$j].Trim().StartsWith('[')){
+    $linhas.RemoveRange($i,$j-$i)
+    $secoes++
+  }
+}
+$adicionar=@(foreach($nome in $arqs){
+  foreach($k in $porArquivo[$nome]){
+    if(!$usuario.ContainsKey($k) -or ($k -eq 'r.RayTracing' -and !$rt -and $usuario[$k] -ne '0')){
+      "$k=$($padroes[$k])"
+    }
+  }
+})
+$nl=[Environment]::NewLine
+$novo=($linhas -join $nl).TrimEnd()
+if($novo){$novo+=$nl}
+if($adicionar.Count){
+  if($novo){$novo+=$nl}
+  $novo+=(@($a,'[SystemSettings]')+$adicionar+@($z,'')) -join $nl
+}
+if($novo -cne $velho){[IO.File]::WriteAllText($ini,$novo,$codificacao)}
 "Perfil '$Perfil' instalado. DLL de diagnostico: $(-not $SemDiagnostico)"

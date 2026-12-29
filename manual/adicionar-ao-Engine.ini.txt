@@ -7,3 +7,4 @@ r.ShaderPipelineCache.PrecompileBatchSize=500
 r.ShaderPipelineCache.LogPSO=1
 r.ShaderPipelineCache.SaveUserCache=1
 r.pso.PrecompileThreadPoolPercentOfHardwareThreads=75
+s.LevelStreamingActorsUpdateTimeLimit=1.0
