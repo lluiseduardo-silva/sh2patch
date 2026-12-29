@@ -16,6 +16,10 @@ Envios do patch para análise como falso positivo. Atualize a situação quando 
 - **Nuvem:** pendente
 - **Cliente (definições 1.467.208.0):** pendente
 
+## 0.2.2-alpha
+
+Ainda não enviada. `SH2Patch-Instalador.exe`, SHA-256 `789611dd78fa5eea84c84c457036c2d8c40fe2ca0b527fe966828e3e422d8b10`.
+
 ## 0.2.1-alpha
 
 Ainda não enviada. `SH2Patch-Instalador.exe`, SHA-256 `f55a79e80ff64fc2a89b13c6295d56a9e8f46d6a7b974f8ad574a4a36d5b4245`.

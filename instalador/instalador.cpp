@@ -87,7 +87,7 @@ static string iniPatch(bool registro){ return string("[SH2Patch]\r\n")
     +"; Oclusao: 0 = consultas de hardware. O modo 2 (HZB), usado pelo jogo, para a thread de renderizacao\r\nOclusaoHZB=0\r\n"
     +"; Quadros de folga das consultas de oclusao (1 = jogo original, espera a placa a cada quadro)\r\nOclusaoQuadros=2\r\n"
     +"; Triangulos de geometria de ray tracing montados por quadro (0 = sem limite, como no jogo)\r\nLimiteBLAS=100000\r\n"
-    +"; Compila na abertura os shaders de ray tracing da lista do jogo (0 = nao, 1 = se a opcao Raytracing estiver ligada, 2 = sempre)\r\nAquecerRT=1\r\n; Espera uma vez por textura de cubo criada, em vez de uma vez por pedaco (0 = como no jogo)\r\nJuntarCubo=1\r\n"
+    +"; Compila na abertura os shaders de ray tracing da lista do jogo (0 = nao, 1 = se a opcao Raytracing estiver ligada, 2 = sempre)\r\nAquecerRT=1\r\n; Texturas de cubo (2 = fila nativa experimental, 1 = uma espera por textura, 0 = como no jogo)\r\nJuntarCubo=2\r\n"
     +"; Registro detalhado de cada quadro (cerca de 150 MB por hora de jogo) e diagnostico de travamento da placa de video\r\nRegistro="+(registro?"1":"0")+"\r\nDRED="+(registro?"1":"0")+"\r\nAmostragemUs=0\r\nAlternarSeg=0\r\n"
     +"; Tecla do menu avancado, em codigo do Windows (119 = F8, 45 = Insert, 0 = sem menu)\r\nTeclaMenu=119\r\n"; }
 static void conferirFechado(){ if(jogoAberto()) falha(L"O jogo está aberto. Feche o SILENT HILL 2 e tente de novo."); }

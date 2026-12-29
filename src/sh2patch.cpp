@@ -94,6 +94,7 @@ static const uint32_t GN=1<<12; static std::atomic<int64_t> g_gdone[GN]; static 
 static const uint32_t RN=1<<14; static Frame g_ring[RN]; static std::atomic<uint32_t> g_w{0}; static uint32_t g_r=0;
 static std::atomic<int64_t> g_lastPresent{0}; static std::atomic<uint32_t> g_frameNo{0};
 static std::atomic<uint32_t> g_cuboTex{0}, g_cuboPed{0}; // cubo.inl
+static void cuboGravaTempos();
 static float g_ema=16.f; static std::atomic<float> g_thr{40.f};
 
 // Pedidos na fila do motor (FRayTracingGeometryManager): total do vetor menos as posicoes livres. Leitura sem trava, so para decidir.
@@ -305,7 +306,7 @@ static void findThreads(){
         if(k>=0&&!cand[k]){ cand[k]=t; strcpy(nm[k],a); } prev=t; }
     if(prev){ bool keep=false; for(auto h:cand) keep|=h==prev; if(!keep) CloseHandle(prev); }
     if(!(cand[0]&&cand[1]&&cand[2])){ for(auto h:cand) if(h) CloseHandle(h); return; }
-    for(int i=0;i<TN;i++){ g_th[i]=cand[i]; for(char*c=nm[i];*c;c++) if(*c==','||*c==' ') *c='_'; strcpy(g_thn[i],nm[i][0]?nm[i]:"-"); if(cand[i]) logf("thread %d: %s",i,g_thn[i]); }
+    for(int i=0;i<TN;i++){ g_th[i]=cand[i]; for(char*c=nm[i];*c;c++) if(*c==','||*c==' ') *c='_'; strcpy(g_thn[i],nm[i][0]?nm[i]:"-"); if(cand[i]) logf("thread %d: %s tid=%lu",i,g_thn[i],GetThreadId(cand[i])); }
     g_tn=TN;
 }
 static void sampleOne(int k){
@@ -381,6 +382,7 @@ static DWORD WINAPI writerThread(void*){
     IDXGIAdapter3* ad=nullptr; { IDXGIFactory4* fa=nullptr; if(SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&fa)))){ fa->EnumAdapterByLuid(g_dev->GetAdapterLuid(),IID_PPV_ARGS(&ad)); fa->Release(); } }
     uint32_t vram=0; int64_t gprev=0; bool mods=false; uint64_t iu=0, ih=0; bool dead=false; uint32_t sk=0, tick=0, lh=0;
     for(;;){ const bool fim=g_fim; if(!fim) Sleep(200);
+        cuboGravaTempos();
         if(g_recUpload) iu=poolTrim(g_pu,g_recPausa?0:g_capUpload); if(g_recHeap) ih=poolTrim(g_ph,g_recPausa?0:g_capHeap);
         if(tick%50==0) if(uint32_t k=g_slost.exchange(0)) logf("aviso: %u amostras perdidas",k);
         { static uint32_t ct=0; const uint32_t k=g_cuboTex; if(k!=ct&&tick%50==0){ logf("texturas de cubo: %u criadas, %u pedacos",k,g_cuboPed.load()); ct=k; } }
@@ -436,6 +438,7 @@ static DWORD WINAPI initThread(void*){
     swprintf(p,MAX_PATH,L"%s\\sh2patch.ini",g_dir); g_recUpload=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarUpload",0,p); g_recHeap=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarHeaps",0,p);
     g_capUpload=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoUploadMB",512,p)<<20; g_capHeap=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoHeapsMB",512,p)<<20;
     g_periodUs=GetPrivateProfileIntW(L"SH2Patch",L"AmostragemUs",1000,p); g_reg=GetPrivateProfileIntW(L"SH2Patch",L"Registro",1,p)!=0; if(!g_reg) g_periodUs=0;
+    if(g_reg) logf("relogio: inicio_qpc_ms=%.4f",ms(g_t0)); // frames.csv: inicio_qpc_ms + t*1000
     if(nt->FileHeader.TimeDateStamp==1737472969){ g_hzb=(volatile LONG*)(b+0x8220704); g_hzbNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoHZB",-1,p); g_altSeg=GetPrivateProfileIntW(L"SH2Patch",L"AlternarSeg",0,p);
         g_oclNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoQuadros",0,p); if(g_oclNovo>=2&&g_oclNovo<=3&&g_hzbNovo==0&&oclInstala(b)){ oclEscreve(g_oclNovo); logf("oclusao: %ld quadros de folga",*g_oclN); }
         g_blasNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"LimiteBLAS",0,p); if(g_blasNovo>0){ g_blasLim=(volatile LONG*)(b+0x7E28824); g_blasJogo=*g_blasLim; if(g_blasJogo!=-1){ logf("ray tracing: limite inesperado %d, nao aplicado",g_blasJogo); g_blasLim=nullptr; } else { blasAplica(true); g_blasFila=(volatile LONG*)(b+0x82633F0+0x30); logf("ray tracing: no maximo %d triangulos de geometria por quadro, fora dos carregamentos",g_blasNovo); } } }

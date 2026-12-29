@@ -4,11 +4,23 @@ Patch de fã para reduzir as travadas do remake de SILENT HILL 2 (2024) no PC. S
 
 > **Se você usa a 0.1.0-alpha ou a 0.2.0-alpha, atualize.** A 0.2.0-alpha derrubava o jogo ao carregar uma partida com o ray tracing ligado (erro de placa de vídeo `887A0006`): 8 quedas em 8 ao carregar o mesmo save depois de jogar na rua. A 0.1.0-alpha tem o mesmo ajuste que causava isso. As duas foram retiradas. A 0.2.1-alpha passou por 15 carregamentos do mesmo save sem cair, em um computador.
 
-> **Versão de testes (0.2.1-alpha).** Só foi testada em um computador: Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória, Windows 11, 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
+> **[Baixar a versão de testes 0.2.2-alpha](https://github.com/lluiseduardo-silva/sh2patch/releases/tag/v0.2.2-alpha)**. Os testes foram feitos em um computador com Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória e Windows 11, em 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
 
 ## O que muda
 
-Medições no computador acima. Use como indicação, não como promessa.
+**0.2.2-alpha**. O patch agora usa a fila do jogo para copiar texturas de cubo, usadas nos reflexos. Isso reduz o tempo que a renderização passa esperando durante a travessia. Também ajustamos quando o limite de geometria de ray tracing é suspenso na rua.
+
+| 0,1% low em FPS ↑ | Jogo original | 0.2.1-alpha | 0.2.2-alpha |
+|---|---:|---:|---:|
+| Floresta e estrada | 39,45 | 56,81 | 59,39 |
+| Hospital | 32,10 | 43,01 | 48,27 |
+| Apartamentos | 32,02 | 39,75 | 51,22 |
+
+Fizemos uma volta por versão em cada área, com o OBS gravando e o PresentMon medindo o jogo. O 0,1% low é 1.000 dividido pelo percentil 99,9 dos tempos de quadro em milissegundos. Quanto maior, melhor. Na floresta, excluímos a pausa da cena a 30 FPS e meio segundo de cada lado. Nos apartamentos, os inimigos interferiram em momentos diferentes.
+
+O pior tempo de quadro nos apartamentos ainda chegou a 65,68 ms. Na floresta, o FPS médio ficou perto de 75 nas três versões e as irregularidades de exibição por minuto aumentaram com o patch. Uma volta por condição não permite estimar a variação entre partidas.
+
+### Testes anteriores
 
 **Patch completo contra o jogo original**, com ray tracing, sem VSync, no mesmo trajeto pela rua, repetido por um programa. Valor do meio, com o menor e o maior entre parênteses:
 
@@ -59,13 +71,13 @@ Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos
 
 ## Instalar
 
-1. Baixe `SH2Patch-Instalador.exe` na página de releases, feche o jogo e abra o instalador. Ele encontra o jogo pela Steam ou pede a pasta.
+1. Baixe `SH2Patch-Instalador.exe` na [página da versão](https://github.com/lluiseduardo-silva/sh2patch/releases/tag/v0.2.2-alpha), feche o jogo e abra o instalador. Ele encontra o jogo pela Steam ou pede a pasta.
 2. Clique em **Instalar**.
 3. Nas opções do jogo, desligue o VSync. Se o monitor tiver FreeSync ou G-Sync, deixe-o ligado.
 
 O instalador não tem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen. Leia também a seção [Antivírus](#antivírus).
 
-Para remover, abra o instalador de novo e clique em **Desinstalar**.
+Para atualizar, instale por cima da versão anterior. Isso atualiza também o `sh2patch.ini`. Se personalizou esse arquivo, guarde uma cópia antes. Para remover, abra o instalador de novo e clique em **Desinstalar**.
 
 Se preferir não usar o instalador, a página da versão tem um `.zip` com os arquivos separados e as instruções para instalar à mão.
 
@@ -76,6 +88,7 @@ O patch não muda o FSR. Em placas compatíveis, o driver da AMD troca o FSR 3.1
 ## O que ele faz
 
 - Reaproveita blocos de memória de vídeo que o jogo cria e destrói durante a travessia.
+- **Experimental**. Com `JuntarCubo=2` no `sh2patch.ini`, enfileira a cópia das faces de texturas de cubo quando o motor permite. Se observar falhas nos reflexos ou instabilidade, feche o jogo e teste `JuntarCubo=1` para esperar uma vez por textura ou `JuntarCubo=0` para usar o comportamento original.
 - Troca o método de oclusão que fazia a renderização esperar a placa de vídeo a cada quadro.
 - Limita a geometria de ray tracing montada em um mesmo quadro, exceto nos carregamentos. O ray tracing continua sendo ligado e desligado nas opções do jogo.
 - Compila a lista de shaders do próprio jogo mais rápido, na abertura. A lista não cobre todos os shaders do jogo.
@@ -88,7 +101,7 @@ O programa do jogo não é modificado no disco. O patch adiciona `version.dll` e
 
 - **Quedas do driver de vídeo:** a queda ao carregar uma partida veio do limite de geometria de ray tracing, que agora se desliga nos carregamentos. Não sabemos o motivo exato dentro do jogo, então salve antes de trocar de área e avise se cair. A 0.2.0-alpha também travou na tela inicial (`887A0007`) em 1 de 18 aberturas com ray tracing, sem causa conhecida. A 0.2.1-alpha não repetiu isso em 9.
 - A primeira visita a cada área ainda pode travar enquanto o jogo compila shaders. Com ray tracing, houve ainda 176 compilações ao longo de uma partida de 12 minutos, em segundo plano. Tudo indica que são o jogo remontando o conjunto de shaders da cena, e não shaders que faltaram na lista.
-- Restam travadas pequenas, de 15 a 23 ms, em pontos fixos. Na 0.2.1-alpha, apareceu uma travada nova em um ponto fixo da rua, depois da primeira cena, que ainda vamos investigar.
+- Ainda há travadas pontuais nas transições de área. A mudança na fila de texturas não altera o limite de 30 FPS das cenas.
 - Se outro mod já usa `version.dll`, o instalador não continua.
 
 ## Menu avançado
@@ -108,7 +121,7 @@ A tecla pode ser trocada em `TeclaMenu`, no `sh2patch.ini`.
 
 ## Teclas
 
-Só funcionam com o registro detalhado ligado no instalador. F10 liga e desliga um dos ajustes, para comparação. F9 põe um marcador no registro. Sem o registro, o patch só lê as teclas do menu avançado.
+Só funcionam com o registro detalhado ligado no instalador. F10 liga e desliga um dos ajustes, para comparação. F9 ou L3 + R3 no controle põem um marcador no registro. Sem o registro, o patch só lê as teclas do menu avançado.
 
 ## Contribuir com o mapa de shaders
 
@@ -121,6 +134,8 @@ Precisa do Visual Studio 2022 Build Tools com C++. Rode `build.cmd`: a DLL sai e
 - `python test/instalador.py "PASTA DO JOGO"` testa o instalador em uma cópia temporária.
 - `cd test && run.cmd 1 512` testa a DLL em um programa próprio.
 - `test\menu.cmd` testa o menu, sem o jogo.
+- `test\cubo.cmd` testa a fila de cópias com e sem registro e os modos de compatibilidade.
+- `test\controle.cmd` testa a combinação L3 + R3.
 - `instalar.ps1` e `desinstalar.ps1` servem para desenvolvimento, com os perfis de medição.
 
 As medições e o histórico estão em [docs/NOTAS.md](docs/NOTAS.md).
@@ -153,7 +168,7 @@ Ele não acessa a internet nem lê teclas de outros programas. Você não precis
 ### Conferir e compilar por conta própria
 
 1. Baixe o código: `git clone https://github.com/lluiseduardo-silva/sh2patch`, ou **Code > Download ZIP** no GitHub.
-2. Leia o que roda no seu computador. São poucos arquivos: `src/sh2patch.cpp`, `src/menu.inl`, `src/mapa.inl`, `src/vt.c` e `src/exports.c` formam a DLL; `instalador/instalador.cpp` e `instalador/mapa.inl` formam o instalador. Se quiser, peça a uma pessoa ou a um assistente de IA de sua confiança para revisar.
+2. Revise o código da DLL em `src/sh2patch.cpp`, `src/cubo.inl`, `src/controle.inl`, `src/menu.inl`, `src/mapa.inl`, `src/vt.c` e `src/exports.c`. O instalador usa `instalador/instalador.cpp` e `instalador/mapa.inl`.
 3. Instale o [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) com a opção **Desenvolvimento para desktop com C++**.
 4. Rode `build.cmd`. A DLL sai em `build\version.dll` e o instalador, já com ela dentro, em `dist\SH2Patch-Instalador.exe`.
 5. Use o instalador que você compilou. O hash dele não será igual ao publicado, porque cada compilação grava a data. O antivírus também pode acusar a sua compilação.
