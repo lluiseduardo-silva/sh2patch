@@ -4,11 +4,27 @@ Patch de fã para reduzir as travadas do remake de SILENT HILL 2 (2024) no PC. S
 
 > **Se você usa a 0.1.0-alpha ou a 0.2.0-alpha, atualize.** A 0.2.0-alpha derrubava o jogo ao carregar uma partida com o ray tracing ligado (erro de placa de vídeo `887A0006`): 8 quedas em 8 ao carregar o mesmo save depois de jogar na rua. A 0.1.0-alpha tem o mesmo ajuste que causava isso. As duas foram retiradas. A 0.2.1-alpha passou por 15 carregamentos do mesmo save sem cair, em um computador.
 
-> **[Baixar a versão de testes 0.2.3-alpha](https://github.com/lluiseduardo-silva/sh2patch/releases/tag/v0.2.3-alpha)**. Os testes foram feitos em um computador com Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória e Windows 11, em 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
+> **[Baixar a versão de testes 0.2.4-alpha](https://github.com/lluiseduardo-silva/sh2patch/releases/tag/v0.2.4-alpha)**. Os testes foram feitos em um computador com Ryzen 7 9800X3D, Radeon RX 9070 XT, 64 GB de memória e Windows 11, em 1440p. Placas NVIDIA e Intel e computadores mais fracos ainda não foram testados. Guarde uma cópia dos seus saves antes de usar.
 
 ## O que muda
 
-**0.2.3-alpha** reduz travadas em algumas transições. As mudanças atuam onde o jogo executa as mesmas operações, sem consultar o nome da área.
+**A 0.2.4-alpha aprende sequências de shaders de ray tracing enquanto você joga.** Com ray tracing ligado desde a abertura, o patch pode preparar uma combinação em segundo plano depois de observar a mesma transição em duas execuções distintas. O efeito pode aparecer a partir da terceira abertura, quando o pedido do jogo é compatível. A primeira passagem ainda pode travar.
+
+Também ampliamos a busca de objetos anexados. O patch verifica 35 chamadas diretas do jogo, incluindo o caminho de Blueprint já otimizado. Nos outros 34 pontos, ele compara o resultado com o do jogo antes de liberar o índice para consultas compatíveis. Reconfere após no máximo 63 usos e bloqueia o ponto na sessão se detectar uma divergência. Até agora, só vimos listas grandes o bastante no caminho de Blueprint.
+
+### Teste da 0.2.4-alpha em Wood Side
+
+| Média dos maiores intervalos perto de uma troca de shaders | Só aprendizado | Com antecipação |
+|---|---:|---:|
+| Quadro | 20,70 ms | 13,28 ms |
+| Avanço da câmera | 19,75 ms | 12,95 ms |
+| Exibição medida pelo PresentMon | 13,19 ms | 13,26 ms |
+
+Fizemos quatro voltas com a mesma compilação de medição, a mesma rota automatizada e ray tracing ligado. As duas primeiras ensinaram a sequência e as duas seguintes permitiram a antecipação. Em cada volta, medimos o maior intervalo até 50 ms antes ou depois da troca, por volta de 97 s. A exibição permaneceu perto de 13 ms. Em duas transições anteriores, o patch não antecipou a troca e os picos médios subiram de 18,68 para 20,42 ms e de 20,20 para 22,56 ms. A amostra pequena e a ordem fixa dos testes limitam a comparação.
+
+### Testes da 0.2.3-alpha
+
+A 0.2.3-alpha reduz travadas em algumas transições. As mudanças atuam onde o jogo executa as mesmas operações, sem consultar o nome da área.
 
 | O que medimos | Sem o ajuste | Com o ajuste |
 |---|---:|---:|
@@ -84,7 +100,7 @@ Cada linha vem de um teste próprio, com um ajuste ligado e desligado. Os ganhos
 
 ## Instalar
 
-1. Baixe `SH2Patch-Instalador.exe` na [página da versão](https://github.com/lluiseduardo-silva/sh2patch/releases/tag/v0.2.3-alpha), feche o jogo e abra o instalador. Ele encontra o jogo pela Steam ou pede a pasta.
+1. Baixe `SH2Patch-Instalador.exe` na [página da versão](https://github.com/lluiseduardo-silva/sh2patch/releases/tag/v0.2.4-alpha), feche o jogo e abra o instalador. Ele encontra o jogo pela Steam ou pede a pasta.
 2. Clique em **Instalar** ou **Atualizar ou reparar**.
 3. Nas opções do jogo, desligue o VSync. Se o monitor tiver FreeSync ou G-Sync, deixe-o ligado.
 
@@ -93,6 +109,15 @@ O instalador não tem assinatura digital, então o Windows pode mostrar um aviso
 Para atualizar, instale por cima da versão anterior. Isso atualiza também o `sh2patch.ini`. Se personalizou esse arquivo, guarde uma cópia antes. Para remover, abra o instalador de novo e clique em **Desinstalar**.
 
 Se preferir não usar o instalador, a página da versão tem um `.zip` com os arquivos separados e as instruções para instalar à mão.
+
+### Aprendizado e opções da 0.2.4
+
+O perfil fica em `SHProto\Binaries\Win64\sh2patch\rt-024-17080069-v4.bin`. É local e independe do registro detalhado. Ele guarda identificadores e contagens de sequências. O instalador preserva o arquivo ao atualizar e ao desinstalar. Para recomeçar, feche o jogo e renomeie o arquivo. Use apenas o perfil gerado pelo seu jogo.
+
+Para testar cada ajuste separadamente, feche o jogo e edite `sh2patch\sh2patch.ini`.
+
+- `AdaptarRT=2` aprende e permite até duas preparações por execução, uma por tipo de transição. Use `1` para só aprender ou `0` para desativar. A preparação depende de `AquecerRT` e `AquecerHospital` ativos.
+- `CoberturaAnexos=3` estende a verificação com `IndiceAnexos=2`. Use `CoberturaAnexos=0` para manter só o caminho de Blueprint da 0.2.3.
 
 ## FSR 4
 
@@ -154,6 +179,8 @@ Precisa do Visual Studio 2022 Build Tools com C++. Rode `build.cmd`: a DLL sai e
 - `test\controle.cmd` testa a combinação L3 + R3.
 - `test\anexos.cmd` compara o índice com uma busca linear em árvores e grafos com ciclos e duplicatas.
 - `test\hospital.cmd` verifica as sequências de shaders e os casos em que o ajuste deve ficar inativo.
+- `test\anexos_024.cmd` testa a conferência das chamadas adicionais e o retorno ao caminho original.
+- `test\aprender_rt.cmd` testa o aprendizado entre execuções, conflitos de sequências e perfis inválidos.
 - `instalar.ps1` e `desinstalar.ps1` servem para desenvolvimento, com os perfis de medição.
 
 As medições e o histórico estão em [docs/NOTAS.md](docs/NOTAS.md).
@@ -186,7 +213,7 @@ Ele não acessa a internet nem lê teclas de outros programas. Você não precis
 ### Conferir e compilar por conta própria
 
 1. Baixe o código: `git clone https://github.com/lluiseduardo-silva/sh2patch`, ou **Code > Download ZIP** no GitHub.
-2. Revise o código da DLL em `src/sh2patch.cpp`, `src/anexos.inl`, `src/hospital.inl`, `src/cubo.inl`, `src/controle.inl`, `src/menu.inl`, `src/mapa.inl`, `src/vt.c` e `src/exports.c`. O instalador usa `instalador/instalador.cpp` e `instalador/mapa.inl`.
+2. Revise o código da DLL em [src](src). A cobertura de consultas está em `medir_anexos.inl` e o aprendizado em `aprender_rt.inl` e `trocas_rt.inl`. O instalador usa `instalador/instalador.cpp` e `instalador/mapa.inl`.
 3. Instale o [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) com a opção **Desenvolvimento para desktop com C++**.
 4. Rode `build.cmd`. A DLL sai em `build\version.dll` e o instalador, já com ela dentro, em `dist\SH2Patch-Instalador.exe`.
 5. Use o instalador que você compilou. O hash dele não será igual ao publicado, porque cada compilação grava a data. O antivírus também pode acusar a sua compilação.

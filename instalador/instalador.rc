@@ -6,8 +6,8 @@
 104 10 "..\\mapa\\mapa.upipelinecache"
 105 10 "..\\config\\componentes.ini"
 1 VERSIONINFO
-FILEVERSION 0,2,3,0
-PRODUCTVERSION 0,2,3,0
+FILEVERSION 0,2,4,0
+PRODUCTVERSION 0,2,4,0
 FILEOS 0x40004
 FILETYPE 1
 BEGIN
@@ -17,8 +17,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "Instalador do SH2Patch"
       VALUE "ProductName", "SH2Patch"
-      VALUE "ProductVersion", "0.2.3-alpha"
-      VALUE "FileVersion", "0.2.3-alpha"
+      VALUE "ProductVersion", "0.2.4-alpha"
+      VALUE "FileVersion", "0.2.4-alpha"
     END
   END
   BLOCK "VarFileInfo"

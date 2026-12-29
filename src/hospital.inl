@@ -37,10 +37,17 @@ static bool igual(const void* shader,int i){
     auto s=(const uint8_t*)shader;
     return s && s[0x24]==7 && !memcmp(s+0x10,&ordem[i],20);
 }
+#ifdef SH2_024
+static bool completar(Lista*);
+#include "aprender_rt.inl"
+#endif
 // O mapa de aquecimento ja conserva a referencia obtida pela biblioteca
 // durante a sessao. Nunca armazenar dados da cena nem gravar o bytecode.
 static void observar(void* shader,const uint8_t* id,uint32_t bytes,bool indexado){
     if(!ativo || !indexado || bytes!=64) return;
+#ifdef SH2_024
+    Aprender::indexar(shader,id);
+#endif
     for(int i=6;i<qtd;i++) if(!memcmp(id,&ordem[i],20) && igual(shader,i)){
         shaders[i].store(shader,std::memory_order_release);
         return;
@@ -72,7 +79,11 @@ static void montar(Lista* l,void* padrao){
     fase12=false;
     if(!g_mapaOk) return;
     const int n=l?l->n:0;
+#ifdef SH2_024
+    if(!(Aprender::modo && !invalido ? Aprender::processar(l) : completar(l))) return;
+#else
     if(!completar(l)) return;
+#endif
     fase12=n==12;
     if(!(usados.fetch_or(1u<<n)&(1u<<n)))
         logf("hospital: miss de %d para %d, prefixo preservado",n,qtd);
@@ -90,6 +101,9 @@ struct Pedido {
     Tabela tabelas[4];
 };
 static_assert(sizeof(Pedido)==128 && offsetof(Pedido,tabelas)==0x40);
+#ifdef SH2_024
+#include "trocas_rt.inl"
+#endif
 static bool alternativo(Pedido& copia,void** itens){
     auto& t=copia.tabelas[1];
     if(copia.atributo!=8 || copia.payload!=64 || copia.indexado!=1 || copia.parcial || copia.base ||

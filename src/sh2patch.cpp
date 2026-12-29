@@ -372,6 +372,11 @@ static void dredGrava(){ ID3D12DeviceRemovedExtendedData1* d=nullptr; if(FAILED(
         logf("DRED   fila=%ls%hs lista=%ls%hs feitas %u de %u, ops%s",a->pCommandQueueDebugNameW?a->pCommandQueueDebugNameW:L"",a->pCommandQueueDebugNameA?a->pCommandQueueDebugNameA:"",a->pCommandListDebugNameW?a->pCommandListDebugNameW:L"",a->pCommandListDebugNameA?a->pCommandListDebugNameA:"",f,a->BreadcrumbCount,t);
         int c=0; for(UINT i=0;i<a->BreadcrumbContextsCount&&c<8;i++){ auto& x=a->pBreadcrumbContexts[i]; if(x.BreadcrumbIndex+3>=f&&x.BreadcrumbIndex<=f+1){ c++; logf("DRED     contexto %u: %.200ls",x.BreadcrumbIndex,x.pContextString); } } }
     logf("DRED fim (%d listas incompletas)",n); d->Release(); }
+#ifdef SH2_024
+namespace Anexos { static void gravar(FILE*); }
+namespace Hospital { namespace Aprender { static void gravar(FILE*); } }
+static int medirConsultas=0, adaptarRT=0;
+#endif
 static DWORD WINAPI writerThread(void*){
     wchar_t p[MAX_PATH]; SYSTEMTIME st; GetLocalTime(&st); wchar_t tag[32]; swprintf(tag,32,L"%04d%02d%02d-%02d%02d%02d",st.wYear,st.wMonth,st.wDay,st.wHour,st.wMinute,st.wSecond);
     swprintf(p,MAX_PATH,L"%s\\frames-%s.csv",g_dir,tag); FILE* f=_wfopen(g_reg?p:L"NUL",L"w"); swprintf(p,MAX_PATH,L"%s\\samples-%s.bin",g_dir,tag); FILE* s=_wfopen(g_reg?p:L"NUL",L"wb");
@@ -381,7 +386,28 @@ static DWORD WINAPI writerThread(void*){
     setvbuf(s,nullptr,_IOFBF,1<<20); { double hdr[2]={(double)g_t0,g_qpf}; fwrite("SH2S0001",1,8,s); fwrite(hdr,8,2,s); }
     IDXGIAdapter3* ad=nullptr; { IDXGIFactory4* fa=nullptr; if(SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&fa)))){ fa->EnumAdapterByLuid(g_dev->GetAdapterLuid(),IID_PPV_ARGS(&ad)); fa->Release(); } }
     uint32_t vram=0; int64_t gprev=0; bool mods=false; uint64_t iu=0, ih=0; bool dead=false; uint32_t sk=0, tick=0, lh=0;
+#ifdef SH2_024
+    FILE *consultas=nullptr,*transicoes=nullptr;
+    if(g_reg && medirConsultas){
+        swprintf(p,MAX_PATH,L"%s\\consultas-%s.csv",g_dir,tag);
+        consultas=_wfopen(p,L"w");
+    }
+    if(g_reg && adaptarRT){
+        swprintf(p,MAX_PATH,L"%s\\transicoes-%s.csv",g_dir,tag);
+        transicoes=_wfopen(p,L"w");
+        if(transicoes) fputs("qpc_ms,origem,destino,fixo,adaptado,ids\n",transicoes);
+    }
+    if(consultas || transicoes) logf("RT024: arquivos de diagnostico %ls",tag);
+#endif
     for(;;){ const bool fim=g_fim; if(!fim) Sleep(200);
+#ifdef SH2_024
+        if(medirConsultas) Anexos::gravar(consultas);
+        if(adaptarRT) Hospital::Aprender::gravar(transicoes);
+        if(fim){
+            if(consultas) fclose(consultas);
+            if(transicoes) fclose(transicoes);
+        }
+#endif
         cuboGravaTempos();
         if(g_recUpload) iu=poolTrim(g_pu,g_recPausa?0:g_capUpload); if(g_recHeap) ih=poolTrim(g_ph,g_recPausa?0:g_capHeap);
         if(tick%50==0) if(uint32_t k=g_slost.exchange(0)) logf("aviso: %u amostras perdidas",k);
@@ -430,12 +456,19 @@ static BOOL CALLBACK ew(HWND h,LPARAM l){ DWORD p; GetWindowThreadProcessId(h,&p
 #include "mapa.inl"
 static void* registrarPedidoRT(void* cmd,const void* in,uint32_t flags){
     void* pronto=g_rtGet(cmd,in,flags);
+#ifdef SH2_024
+    Hospital::Aprender::pedido(cmd,in,flags,pronto!=nullptr);
+#endif
     Hospital::antecipar(cmd,in,flags,pronto!=nullptr);
     return pronto;
 }
 static void instalarRegistroRT(uint8_t* b){
     if(!g_rtGet || !g_mapaOk) return;
-    if(!Hospital::duasOrdens) return;
+    bool acompanhar=Hospital::duasOrdens;
+#ifdef SH2_024
+    acompanhar=acompanhar || (Hospital::ativo && Hospital::Aprender::modo);
+#endif
+    if(!acompanhar) return;
     auto c=b+0x378C709; int32_t d;
     memcpy(&d,c+1,4);
     const uint8_t antes[]={0x48,0x8d,0x55,0x20,0x45,0x8b,0xc6,0xe8};
@@ -458,7 +491,7 @@ static DWORD WINAPI initThread(void*){
     GetModuleFileNameW(g_self,g_dir,MAX_PATH); *wcsrchr(g_dir,L'\\')=0; wcscat_s(g_dir,L"\\sh2patch"); CreateDirectoryW(g_dir,nullptr);
     wchar_t p[MAX_PATH]; swprintf(p,MAX_PATH,L"%s\\sh2patch.log",g_dir); { wchar_t q[MAX_PATH]; swprintf(q,MAX_PATH,L"%s\\sh2patch-anterior.log",g_dir); MoveFileExW(p,q,MOVEFILE_REPLACE_EXISTING); } g_log=_wfopen(p,L"w");
     auto b=(uint8_t*)GetModuleHandleW(nullptr); auto nt=(IMAGE_NT_HEADERS*)(b+((IMAGE_DOS_HEADER*)b)->e_lfanew); auto sec=IMAGE_FIRST_SECTION(nt); g_text=b+sec->VirtualAddress; g_textN=sec->Misc.VirtualSize;
-    const char* versao="0.2.3-alpha";
+    const char* versao="0.2.4-alpha";
     logf("SH2Patch %s iniciado, exe timestamp=%lu %s",versao,nt->FileHeader.TimeDateStamp,nt->FileHeader.TimeDateStamp==1737472969?"(versao conhecida)":"(VERSAO DESCONHECIDA)");
     swprintf(p,MAX_PATH,L"%s\\sh2patch.ini",g_dir); g_recUpload=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarUpload",0,p); g_recHeap=GetPrivateProfileIntW(L"SH2Patch",L"ReciclarHeaps",0,p);
     g_capUpload=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoUploadMB",512,p)<<20; g_capHeap=(uint64_t)GetPrivateProfileIntW(L"SH2Patch",L"OciosoHeapsMB",512,p)<<20;
@@ -467,16 +500,33 @@ static DWORD WINAPI initThread(void*){
     if(nt->FileHeader.TimeDateStamp==1737472969){ g_hzb=(volatile LONG*)(b+0x8220704); g_hzbNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoHZB",-1,p); g_altSeg=GetPrivateProfileIntW(L"SH2Patch",L"AlternarSeg",0,p);
         g_oclNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"OclusaoQuadros",0,p); if(g_oclNovo>=2&&g_oclNovo<=3&&g_hzbNovo==0&&oclInstala(b)){ oclEscreve(g_oclNovo); logf("oclusao: %ld quadros de folga",*g_oclN); }
         g_blasNovo=(int)GetPrivateProfileIntW(L"SH2Patch",L"LimiteBLAS",0,p); if(g_blasNovo>0){ g_blasLim=(volatile LONG*)(b+0x7E28824); g_blasJogo=*g_blasLim; if(g_blasJogo!=-1){ logf("ray tracing: limite inesperado %d, nao aplicado",g_blasJogo); g_blasLim=nullptr; } else { blasAplica(true); g_blasFila=(volatile LONG*)(b+0x82633F0+0x30); logf("ray tracing: no maximo %d triangulos de geometria por quadro, fora dos carregamentos",g_blasNovo); } } }
+#ifdef SH2_024
+    if(nt->FileHeader.TimeDateStamp==1737472969){
+        medirConsultas=(int)GetPrivateProfileIntW(L"SH2Patch",L"CoberturaAnexos",0,p);
+        adaptarRT=(int)GetPrivateProfileIntW(L"SH2Patch",L"AdaptarRT",0,p);
+        Hospital::Aprender::iniciar(adaptarRT,g_dir);
+    }
+#endif
     if(nt->FileHeader.TimeDateStamp==1737472969) { mapaInstala(b,(int)GetPrivateProfileIntW(L"SH2Patch",L"AquecerRT",1,p)); cuboInstala(b,(int)GetPrivateProfileIntW(L"SH2Patch",L"JuntarCubo",1,p)); }
     if(nt->FileHeader.TimeDateStamp==1737472969) Hospital::instalar(b,GetPrivateProfileIntW(L"SH2Patch",L"AquecerHospital",0,p));
     if(nt->FileHeader.TimeDateStamp==1737472969) instalarRegistroRT(b);
     if(nt->FileHeader.TimeDateStamp==1737472969) Anexos::instalar(b,GetPrivateProfileIntW(L"SH2Patch",L"IndiceAnexos",0,p));
+#ifdef SH2_024
+    if(adaptarRT && (!Hospital::ativo || !Hospital::Aprender::modo)){
+        logf("RT024: aprendizado indisponivel, verifique o perfil, AquecerRT e AquecerHospital");
+        adaptarRT=0;
+    }
+    if(medirConsultas) Anexos::instalarCobertura(b,medirConsultas);
+#endif
     logf("ReciclarUpload=%d ReciclarHeaps=%d, amostragem=%d us%s",g_recUpload,g_recHeap,g_periodUs,g_periodUs>0?"":" (modo leve)"); if(!g_reg) logf("registro por quadro desligado");
     if(GetPrivateProfileIntW(L"SH2Patch",L"DRED",0,p)) dredLiga();
     AddVectoredExceptionHandler(0,veh);
     FindWin fw={}; for(int i=0;i<1200&&!fw.h;i++){ Sleep(100); EnumWindows(ew,(LPARAM)&fw);} 
     if(!fw.h||!GetModuleHandleW(L"D3D12Core.dll")){ logf("sem janela ou sem D3D12; instrumentacao desligada"); return 0; }
     g_hwnd=fw.h; g_mainTid=GetWindowThreadProcessId(fw.h,nullptr); logf("janela do jogo encontrada");
+#ifdef SH2_024
+    if(medirConsultas) Anexos::definirThread(g_mainTid);
+#endif
     if(!hookAll()) return 0;
     g_base=b; g_exeOk=nt->FileHeader.TimeDateStamp==1737472969; CreateThread(nullptr,0,menuThread,nullptr,0,nullptr); g_marcaPad=(int)GetPrivateProfileIntW(L"SH2Patch",L"MarcaControle",0xC0,p)&0xFFFF; if(g_reg) CreateThread(nullptr,0,keyThread,nullptr,0,nullptr); /* F9 e F10 so servem para medir */ CreateThread(nullptr,0,writerThread,nullptr,0,nullptr); if(g_blasLim) CreateThread(nullptr,0,blasThread,nullptr,0,nullptr); HANDLE s=CreateThread(nullptr,0,samplerThread,nullptr,0,&g_samplerTid); if(s) SetThreadPriority(s,THREAD_PRIORITY_HIGHEST);
     return 0;

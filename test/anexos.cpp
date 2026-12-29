@@ -6,11 +6,21 @@
 #include <vector>
 #include <algorithm>
 #include <random>
+#ifdef SH2_TESTE_ANEXOS
+#include <intrin.h>
+static bool falharAlocacao=false;
+static long long passo=250;
+static long long qpc(){static long long t=1000000; return t+=passo;}
+static double ms(long long t){return t/1000.;}
+// O teste usa paginas de dados sinteticas, sem executar os CALLs.
+static void* mapaStub(void* p,void*){return p;}
+#else
 static long long qpc(){return 0;}
 static double ms(long long){return 0;}
+static void* mapaStub(void*,void*){return nullptr;}
+#endif
 static void logf(const char*,...){}
 static bool g_reg=true;
-static void* mapaStub(void*,void*){return nullptr;}
 #include "../src/anexos.inl"
 using namespace Anexos;
 struct No { std::vector<void*> filhos; };
@@ -40,6 +50,9 @@ static void invertida(void* ator,Visita* v){
     auto& filhos=((No*)ator)->filhos;
     for(auto i=filhos.rbegin();i!=filhos.rend();++i) if(!v->receber(v->contexto,&*i)) break;
 }
+#ifdef SH2_TESTE_ANEXOS
+#include "anexos_024.inl"
+#endif
 static void testar_recuo(){
     // Um vetor grande deve voltar à inserção nativa até o fim da consulta.
     std::vector<No> nos(131073);
@@ -91,6 +104,9 @@ int main(){
             free(referencia.dados); free(teste.dados);
         }
     }
+#ifdef SH2_TESTE_ANEXOS
+    testarCobertura();
+#endif
     testar_recuo();
     puts("OK: ordem, prefixos, ciclos, repeticoes, recursao, crescimento e recuo");
 }

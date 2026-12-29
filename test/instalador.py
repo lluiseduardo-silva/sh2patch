@@ -16,13 +16,14 @@ r=run('/instalar');ver('instala sem Engine.ini',r.returncode==0 and D.read_bytes
 ver('manual igual ao instalador',(B/'sh2patch/sh2patch.ini').read_bytes()==(R/'manual/sh2patch/sh2patch.ini').read_bytes().replace(b'\r\n',b'\n').replace(b'\n',b'\r\n'))
 ver('registro desligado por padrao',b'Registro=0' in (B/'sh2patch/sh2patch.ini').read_bytes())
 ver('fila nativa sem amostragem por padrao', {b'JuntarCubo=2',b'AmostragemUs=0',b'DRED=0'}.issubset((B/'sh2patch/sh2patch.ini').read_bytes().splitlines()))
-opcoes={b'IndiceAnexos=2',b'AquecerHospital=2',b'AquecerRT=1'}
+opcoes={b'IndiceAnexos=2',b'AquecerHospital=2',b'AquecerRT=1',b'CoberturaAnexos=3',b'AdaptarRT=2'}
 limite='s.LevelStreamingActorsUpdateTimeLimit=1.0'
 ver('indice e antecipacao ativos',opcoes.issubset((B/'sh2patch/sh2patch.ini').read_bytes().splitlines()))
 ver('orcamento de componentes instalado uma vez',norm(ini.read_bytes()).count(limite)==1)
 ver('perfil manual inclui o mesmo orcamento',norm((R/'manual/adicionar-ao-Engine.ini.txt').read_bytes()).count(limite)==1)
 ver('sem controle de inimigos na DLL',all(t not in D.read_bytes() for s in ('RotaSemAggro','mai.DisableAggro') for t in (s.encode(),s.encode('utf-16le'))))
 ver('versao do instalador confere com o manual', norm((B/'sh2patch/instalado.txt').read_bytes())==norm((R/'manual/sh2patch/instalado.txt').read_bytes()))
+ver('DLL publica inclui os ajustes da 0.2.4',all(x.encode('utf-16le') in D.read_bytes() for x in ('CoberturaAnexos','AdaptarRT','rt-024-17080069-v4.bin')))
 (B/'sh2patch/menu.ini').write_text('[Ajustes]')
 ver('desinstala e limpa',run('/desinstalar').returncode==0 and not D.exists() and not (B/'sh2patch').exists() and norm(ini.read_bytes())==[])
 personalizado=O+b's.LevelStreamingActorsUpdateTimeLimit=1.75\r\n[OutraSecao]\r\ns.LevelStreamingActorsUpdateTimeLimit=1.0\r\n'
@@ -33,11 +34,14 @@ ver('preserva limite ao remover',run('/desinstalar').returncode==0 and norm(ini.
 ini.write_bytes(O)
 ver('instala com ajustes do usuario',run('/instalar','/registro').returncode==0 and b'Registro=1' in (B/'sh2patch/sh2patch.ini').read_bytes() and all(l in norm(ini.read_bytes()) for l in norm(O)))
 a=ini.read_bytes()
+perfil=B/'sh2patch/rt-024-17080069-v4.bin'
+perfil.write_bytes(b'perfil local')
 (B/'sh2patch/sh2patch.ini').write_bytes(b'[SH2Patch]\r\nJuntarCubo=1\r\n')
 ver('reinstalar nao duplica',run('/instalar').returncode==0 and ini.read_bytes()==a)
+ver('atualizacao preserva o aprendizado local',perfil.read_bytes()==b'perfil local')
 ver('atualizacao ativa a fila nativa',b'JuntarCubo=2' in (B/'sh2patch/sh2patch.ini').read_bytes().splitlines())
-ver('atualizacao aplica os tres ajustes',opcoes.issubset((B/'sh2patch/sh2patch.ini').read_bytes().splitlines()) and norm(ini.read_bytes()).count(limite)==1)
-anteriores={D:b'dll anterior', B/'sh2patch/instalado.txt':b'SH2Patch 0.2.2-alpha', B/'sh2patch/sh2patch.ini':b'[SH2Patch]\r\nRegistro=1\r\n'}
+ver('atualizacao aplica os ajustes',opcoes.issubset((B/'sh2patch/sh2patch.ini').read_bytes().splitlines()) and norm(ini.read_bytes()).count(limite)==1)
+anteriores={D:b'dll anterior', B/'sh2patch/instalado.txt':b'SH2Patch 0.2.3-alpha', B/'sh2patch/sh2patch.ini':b'[SH2Patch]\r\nRegistro=1\r\n'}
 for f,valor in anteriores.items():f.write_bytes(valor)
 ini.write_bytes(O)
 ini.chmod(0o444)
@@ -49,6 +53,7 @@ ver('recupera atualizacao apos liberar o arquivo',run('/instalar').returncode==0
 ini.write_bytes(b'\r\n'.join(l for l in a.split(b'\r\n') if not l.startswith(b';')))
 (B/'sh2patch/frames-x.csv').write_text('x')
 ver('desinstala apos o jogo apagar comentarios',run('/desinstalar').returncode==0 and norm(ini.read_bytes())==norm(O) and (B/'sh2patch/frames-x.csv').exists())
+ver('desinstalacao preserva o aprendizado local',perfil.read_bytes()==b'perfil local')
 (C/'Engine.ini.antes-do-sh2patch').unlink();u='\ufeff'.encode('utf-16-le')+O.decode().replace('../a','../ação').encode('utf-16-le');ini.write_bytes(u)
 run('/instalar');v=ini.read_bytes();run('/desinstalar');ver('Engine.ini em UTF-16',v[:2]==b'\xff\xfe' and 'r.RenderTargetPoolMin=2048' in v.decode('utf-16') and '../ação' in v.decode('utf-16') and norm(ini.read_bytes().decode('utf-16').encode())==norm(u.decode('utf-16').encode()))
 D.write_bytes(b'outro');a=ini.read_bytes();ver('nao toca na version.dll de outro mod',run('/instalar').returncode==1 and D.read_bytes()==b'outro' and ini.read_bytes()==a);D.unlink()

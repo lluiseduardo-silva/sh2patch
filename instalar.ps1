@@ -22,7 +22,7 @@ elseif($SemDiagnostico){ if((Test-Path $nossa)-and(Test-Path $dll)){Remove-Item 
 else{ if((Test-Path $dll)-and-not(Test-Path $nossa)){throw "Ja existe outra version.dll em $bin (outro mod?). Nada foi alterado."}
   New-Item -ItemType Directory -Force (Split-Path $nossa)|Out-Null
   Copy-Item (Join-Path $PSScriptRoot 'build\version.dll') $dll -Force
-  'SH2Patch 0.2.3-alpha'|Out-File $nossa -Encoding ascii
+  'SH2Patch 0.2.4-alpha'|Out-File $nossa -Encoding ascii
   $r=[int]($Perfil -in 'anti-stutter','completo')
   $completo=$Perfil -eq 'completo'
   @"
@@ -38,6 +38,8 @@ AquecerRT=$(if($rt -and $r){1}else{0})
 JuntarCubo=$(if($completo){2}else{0})
 IndiceAnexos=$(if($completo){2}else{0})
 AquecerHospital=$(if($rt -and $completo){2}else{0})
+CoberturaAnexos=$(if($completo){3}else{0})
+AdaptarRT=$(if($rt -and $completo){2}else{0})
 DRED=$(if($SemDred){0}else{1})
 "@ | Out-File (Join-Path (Split-Path $nossa) 'sh2patch.ini') -Encoding ascii
 }

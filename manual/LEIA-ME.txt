@@ -1,4 +1,4 @@
-﻿SH2Patch 0.2.3-alpha · Instalação manual
+﻿SH2Patch 0.2.4-alpha · Instalação manual
 
 Só para a versão da Steam, build 17080069. Diferente do instalador, aqui ninguém confere a versão do jogo por você.
 
@@ -21,6 +21,12 @@ Feche o jogo antes de editar sh2patch\sh2patch.ini. Para desativar um ajuste, mu
   JuntarCubo=2 usa a fila do jogo ao carregar texturas de cubo.
   IndiceAnexos=2 acelera consultas de objetos ligados entre si.
   AquecerHospital=2 prepara combinações conhecidas de shaders quando o aquecimento de ray tracing está ativo.
+  CoberturaAnexos=3 confere outras chamadas antes de usar o índice. Requer IndiceAnexos=2.
+  AdaptarRT=2 aprende sequências locais com ray tracing ligado desde a abertura. Requer AquecerRT
+  e AquecerHospital ativos. Pode antecipar combinações a partir da terceira execução após duas
+  confirmações em execuções distintas. Use 1 para só aprender ou 0 para desligar o aprendizado.
+O perfil é local e funciona com Registro=0. Para recomeçar, feche o jogo e renomeie
+sh2patch\rt-024-17080069-v4.bin. Use apenas o perfil gerado no seu computador.
 Se objetos aparecerem tarde demais, remova a linha s.LevelStreamingActorsUpdateTimeLimit=1.0
 que você adicionou ao Engine.ini. Se essa chave já existia, mantenha seu valor original.
 

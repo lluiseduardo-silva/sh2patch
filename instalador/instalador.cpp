@@ -139,6 +139,8 @@ static string iniPatch(bool registro){ return string("[SH2Patch]\r\n")
     +"; Compila na abertura os shaders de ray tracing da lista do jogo (0 = nao, 1 = se a opcao Raytracing estiver ligada, 2 = sempre)\r\nAquecerRT=1\r\n; Texturas de cubo (2 = fila nativa experimental, 1 = uma espera por textura, 0 = como no jogo)\r\nJuntarCubo=2\r\n"
     +"; Acelera a busca de objetos ligados entre si (2 = ligado, 0 = como no jogo)\r\nIndiceAnexos=2\r\n"
     +"; Prepara combinacoes conhecidas de shaders de ray tracing (2 = ligado com AquecerRT ativo, 0 = desligado)\r\nAquecerHospital=2\r\n"
+    +"; Confere e amplia o indice para outras chamadas do jogo (3 = ligado com IndiceAnexos=2, 0 = desligado)\r\nCoberturaAnexos=3\r\n"
+    +"; Aprende sequencias locais de ray tracing (2 = aprender e antecipar, 1 = so aprender, 0 = desligado)\r\nAdaptarRT=2\r\n"
     +"; Registro detalhado de cada quadro (cerca de 150 MB por hora de jogo) e diagnostico de travamento da placa de video\r\nRegistro="+(registro?"1":"0")+"\r\nDRED="+(registro?"1":"0")+"\r\nAmostragemUs=0\r\nAlternarSeg=0\r\n"
     +"; Tecla do menu avancado, em codigo do Windows (119 = F8, 45 = Insert, 0 = sem menu)\r\nTeclaMenu=119\r\n"; }
 static void conferirFechado(){ if(jogoAberto()) falha(L"O jogo está aberto. Feche o SILENT HILL 2 e tente de novo."); }
@@ -155,7 +157,7 @@ static void instalar(const fs::path& jogo,const fs::path& conf,bool registro){
     gravar(cfg,iniPatch(registro));
     try{
         gravar(dll,recurso(101)); gravouDll=true;
-        gravar(marca,"SH2Patch 0.2.3-alpha\r\n"); gravouMarca=true;
+        gravar(marca,"SH2Patch 0.2.4-alpha\r\n"); gravouMarca=true;
         ajustarEngine(conf,true); ajustarMapa(conf,true);
     }catch(...){
         if(gravouDll){ if(tinhaDll) gravar(dll,antiga); else DeleteFileW(dll.c_str()); }
@@ -173,7 +175,7 @@ static void desinstalar(const fs::path& jogo,const fs::path& conf){
 
 // ---------- janela ----------
 static int dialogo(HWND w,const wchar_t* icone,const wstring& t,const wstring& c,const vector<TASKDIALOG_BUTTON>& b={},const wchar_t* caixa=nullptr,BOOL* marcada=nullptr,const wchar_t* rodape=nullptr){
-    TASKDIALOGCONFIG d={sizeof d}; d.hwndParent=w; d.dwFlags=TDF_ALLOW_DIALOG_CANCELLATION|(b.empty()?0:TDF_USE_COMMAND_LINKS); d.pszWindowTitle=L"SH2Patch 0.2.3-alpha"; d.pszMainIcon=icone; d.pszMainInstruction=t.c_str(); d.pszContent=c.c_str();
+    TASKDIALOGCONFIG d={sizeof d}; d.hwndParent=w; d.dwFlags=TDF_ALLOW_DIALOG_CANCELLATION|(b.empty()?0:TDF_USE_COMMAND_LINKS); d.pszWindowTitle=L"SH2Patch 0.2.4-alpha"; d.pszMainIcon=icone; d.pszMainInstruction=t.c_str(); d.pszContent=c.c_str();
     d.pButtons=b.data(); d.cButtons=(UINT)b.size(); d.dwCommonButtons=TDCBF_CLOSE_BUTTON; d.pszVerificationText=caixa; d.pszFooter=rodape; int r=0; if(FAILED(TaskDialogIndirect(&d,&r,nullptr,marcada))) return 0; return r; }
 static int janela(fs::path jogo,const fs::path& conf){
     for(;;){ std::error_code e; bool ha=!jogo.empty(), inst=ha&&fs::exists(bin(jogo)/L"sh2patch"/L"instalado.txt",e); BOOL regs=FALSE;

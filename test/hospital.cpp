@@ -35,6 +35,9 @@ static int inserir(Lista* l,void** item){
 static int interromper(Lista* l,void** item){
     return l->n==9?-1:inserir(l,item);
 }
+#ifdef SH2_024
+#include "aprender_rt.inl"
+#endif
 int main(){
     Shader sh[qtd];
     adicionar=inserir;
@@ -47,6 +50,9 @@ int main(){
     }
     void* originais[qtd];
     for(int i=0;i<qtd;i++)originais[i]=sh[i].dados;
+#ifdef SH2_024
+    testarAprendizado(sh,originais);
+#endif
     Pedido inicial{};
     inicial.atributo=8; inicial.payload=64; inicial.indexado=1;
     inicial.raygen=0xd79201e851cdcdeaull;

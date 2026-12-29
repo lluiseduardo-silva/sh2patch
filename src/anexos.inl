@@ -1,5 +1,5 @@
-// Build Steam 17080069. Apenas GetAttachedActors chamado
-// por Blueprint. O motor percorre os componentes e continua dono do TArray.
+// Build Steam 17080069. Por padrao, apenas GetAttachedActors chamado por
+// Blueprint. O motor percorre os componentes e continua dono do TArray.
 namespace Anexos {
 struct Lista { void** dados; int n, capacidade; };
 static_assert(sizeof(Lista)==16);
@@ -33,6 +33,9 @@ struct Indice {
         if(n>=131072) { desistiu=true; return false; }
         unsigned novo=256;
         while(novo<=2u*(unsigned)n) novo*=2;
+#if defined(SH2_024) && defined(SH2_TESTE_ANEXOS)
+        if(falharAlocacao){ desistiu=true; return false; }
+#endif
         auto tab=(void**)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,novo*sizeof(void*));
         if(!tab){ desistiu=true; return false; }
         for(int i=0;i<n;++i) if(dados[i]) *vaga(tab,novo,dados[i])=dados[i];
@@ -81,32 +84,47 @@ struct Consulta {
     }
 };
 
-static void consultar(void* ator,Lista* lista,bool limpar,bool recursiva){
-    if(!lista || !ator || lista->n<0 || lista->n>lista->capacidade ||
-       (lista->capacidade && !lista->dados) || divergencia.load()){
+static bool valida(const Lista* lista){
+    return lista && lista->n>=0 && lista->n<=lista->capacidade &&
+           (!lista->capacidade || lista->dados);
+}
+
+// Retorna se a consulta precisou recuar ao motor ou a busca linear.
+static bool executar(void* ator,Lista* lista,bool limpar,bool recursiva,bool registrar){
+    if(!ator || !valida(lista) || divergencia.load()){
         original(ator,lista,limpar,recursiva);
-        return;
+        return true;
     }
     const int inicio=limpar?0:lista->n;
     const bool conferir=modo==1;
-    const auto t0=qpc();
+    const bool medirTempo=registrar && g_reg;
+    const auto t0=medirTempo?qpc():0;
     if(conferir) original(ator,lista,limpar,recursiva);
     else if(limpar) lista->n=0;
     if(lista->n<inicio || lista->n>lista->capacidade || (lista->n && !lista->dados)){
-        divergencia=true; logf("anexos: vetor divergente, desligado"); return;
+        divergencia=true; logf("anexos: vetor divergente, desligado"); return true;
     }
-    const auto t1=qpc();
+    const auto t1=medirTempo?qpc():0;
     Consulta c{lista,recursiva,conferir,inicio};
     c.visitar(ator);
-    const auto t2=qpc();
+    const auto t2=medirTempo?qpc():0;
     if(c.erro || c.n!=lista->n){
         divergencia=true;
         logf("anexos: divergencia, desligado n=%d esperado=%d",c.n,lista->n);
-    }else if(g_reg && (c.visitas>=256 || ms(t2-t0)>=1.0)){
+    }else if(medirTempo && (c.visitas>=256 || ms(t2-t0)>=1.0)){
         logf("anexos: modo=%d rec=%d inicio=%d visitas=%d n=%d original_ms=%.4f indice_ms=%.4f",
              modo,(int)recursiva,inicio,c.visitas,c.n,ms(t1-t0),ms(t2-t1));
     }
+    return c.erro || c.n!=lista->n || c.indice.desistiu;
 }
+
+static void consultar(void* ator,Lista* lista,bool limpar,bool recursiva){
+    executar(ator,lista,limpar,recursiva,true);
+}
+
+#ifdef SH2_024
+#include "medir_anexos.inl"
+#endif
 
 static void instalar(uint8_t* b,int opcao){
     if(opcao!=1 && opcao!=2) return;
@@ -127,7 +145,11 @@ static void instalar(uint8_t* b,int opcao){
     percorrer=(Percorrer)(b+0x476A380);
     inserir=(Inserir)(b+0xCE5D20);
     modo=opcao;
+#ifdef SH2_024
+    auto s=(uint8_t*)mapaStub(b+0x8000000,(void*)Cobertura::blueprint);
+#else
     auto s=(uint8_t*)mapaStub(b+0x8000000,(void*)consultar);
+#endif
     int64_t distancia=s?s-(c+5):0;
     DWORD antigo;
     if(!s || distancia!=(int32_t)distancia || !VirtualProtect(c+1,4,PAGE_EXECUTE_READWRITE,&antigo)){
@@ -137,6 +159,9 @@ static void instalar(uint8_t* b,int opcao){
     memcpy(c+1,&d,4);
     VirtualProtect(c+1,4,antigo,&antigo);
     FlushInstructionCache(GetCurrentProcess(),c,5);
+#ifdef SH2_024
+    Cobertura::stubBlueprint=s;
+#endif
     logf("anexos: ativo modo=%d",modo);
 }
 }
